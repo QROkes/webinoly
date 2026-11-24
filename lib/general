@@ -4,8 +4,8 @@
 # Prevent 'tput' errors when running from Cron
 [[ -z $TERM || $TERM == "unknown" || $TERM == "dumb" ]] && export TERM=dumb
 
-readonly app_version="1.21.4"
-readonly svr_version="1.14"
+readonly app_version="1.22.0"
+readonly svr_version="1.15"
 readonly os_ubuntu_supported=(jammy noble resolute) # https://ubuntu.com/about/release-cycle
 readonly php_supported=(7.4 8.0 8.1 8.2 8.3 8.4 8.5 8.6) # https://www.php.net/supported-versions.php
 readonly php_default="8.5"
@@ -1681,7 +1681,7 @@ check_var() {
 	# Browser Cache: Static Files (Extensions)
 	elif [[ $1 == "browser-cache-extensions" ]]; then
 		if [[ -z $(conf_read browser-cache-extensions) ]]; then
-			local out="3gp|3gpp|3g2|3gpp2|aac|asf|asx|atom|avi|avif|bmp|cast|css|cur|doc|docx|eot|flv|gif|heic|htc|ico|jng|jpeg|jpg|js|json|m4a|m4v|mid|midi|mng|mov|mp3|mp4|mpeg|mpg|odg|ogg|ogv|otf|pdf|png|ppt|pptx|ra|rss|rtf|svg|svgz|swf|tif|tiff|ts|ttc|ttf|txt|wasm|wav|wbmp|webm|webmanifest|webp|wml|wmlc|wmv|woff|woff2|xls|xlsx|xpi"
+			local out="3gp|3gpp|3g2|3gpp2|aac|asf|asx|atom|avi|avif|bmp|cast|css|cur|doc|docx|eot|flv|gif|heic|htc|ico|jng|jpeg|jpg|js|json|jxl|m3u8|m4a|m4v|map|mid|midi|mjs|mng|mov|mp3|mp4|mpeg|mpg|odg|odp|ods|odt|ogg|ogv|opus|otf|pdf|png|ppt|pptx|ra|rss|rtf|svg|svgz|swf|tif|tiff|ts|ttc|ttf|txt|vtt|wasm|wav|wbmp|webm|webmanifest|webp|wml|wmlc|wmv|woff|woff2|xls|xlsx|xpi"
 		else
 			local out=$(conf_read browser-cache-extensions)
 		fi
@@ -1689,7 +1689,7 @@ check_var() {
 	# Locations: Deny Extensions
 	elif [[ $1 == "locations-deny-extensions" ]]; then
 		if [[ -z $(conf_read locations-deny-extensions) ]]; then
-			local out="7z|ai|alfa|asc|asp|aspx|ba|backup|bak|bash|bat|bin|bkp|bz2|c|cco|cfg|cgi|class|com|conf|cpp|crt|cs|dat|db|dbf|deb|der|dll|dmg|dmp|dump|ear|env|eps|exe|git|gz|h|hg|hqx|img|ini|iso|jad|jar|jardiff|jnlp|jsp|kar|kml|kmz|log|m3u8|mdb|mml|msi|msm|msp|odp|ods|odt|old|orig|original|out|pdb|pem|phar|php#|php_bak|php~|pkg|pl|pm|ppk|prc|ps|py|rar|rdf|rpm|run|save|sea|sh|sit|sql|srv|suspected|svn|swo|swp|sys|tar|taz|tcl|tgz|tk|tmp|tpl|tsl|tz|vb|yml|war|wsf|xspf|z|zip"
+			local out="7z|ai|alfa|asc|asp|aspx|ba|backup|bak|bash|bat|bin|bkp|bz2|c|cco|cfg|cgi|class|com|conf|cpp|crt|cs|csr|dat|db|db3|dbf|deb|der|dll|dmg|dmp|dump|ear|env|eps|exe|git|gz|h|hg|hqx|img|ini|iso|jad|jar|jardiff|jnlp|jsp|kar|key|kml|kmz|log|lua|mdb|mml|msi|msm|msp|old|orig|original|out|p12|pdb|pem|pfx|phar|php#|php.bak|php.dist|php.old|php.orig|php.save|php.swo|php.swp|php.tmp|php.txt|php_bak|php~|pkg|pl|pm|ppk|prc|ps|py|rar|rb|rdf|rpm|run|s3db|save|sea|sh|sit|sql|sqlite|sqlite3|srv|suspected|svn|swo|swp|sys|tar|taz|tcl|tgz|tk|tmp|tpl|tsl|tz|vb|war|wsf|xspf|yaml|yml|z|zip"
 		else
 			local out=$(conf_read locations-deny-extensions)
 		fi
@@ -1697,7 +1697,7 @@ check_var() {
 	# Locations: Deny Files
 	elif [[ $1 == "locations-deny-files" ]]; then
 		if [[ -z $(conf_read locations-deny-files) ]]; then
-			local out="changelog|environment|example|install|installation|legalnotice|license|phpunit|readme|update|upgrade|wp-config"
+			local out="changelog|legalnotice|license|phpunit|readme|wp-config"
 		else
 			local out=$(conf_read locations-deny-files)
 		fi
@@ -1705,7 +1705,7 @@ check_var() {
 	# Locations: Deny Exact-Match
 	elif [[ $1 == "locations-deny-match" ]]; then
 		if [[ -z $(conf_read locations-deny-match) ]]; then
-			local out="/node_modules/|composer\.json|/fixtures/|/behat/"
+			local out="/fixtures/|/behat/|composer.json|composer.lock|package.json|package-lock.json|yarn.lock"
 		else
 			local out=$(conf_read locations-deny-match)
 		fi
@@ -1713,7 +1713,7 @@ check_var() {
 	# FastCGI Cache: Exclude URL
 	elif [[ $1 == "wpcache-exclude-url" ]]; then
 		if [[ -z $(conf_read wpcache-exclude-url) ]]; then
-			local out="/wp-admin/|/xmlrpc.php|wp-.*.php|index.php|/feed/|.*sitemap.*\.xml|/feed/|/account/|/add_to_cart/|/cart/|/my-account/|/checkout/|/logout/"
+			local out="/wp-admin/|/xmlrpc.php|wp-.*.php|index.php|.*sitemap.*\.xml|/feed/|/account/|/add_to_cart/|/cart/|/my-account/|/checkout/|/logout/"
 		else
 			local out=$(conf_read wpcache-exclude-url)
 		fi

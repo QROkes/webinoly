@@ -211,9 +211,9 @@
 # Note: Dot files (hidden) are blocked by default (for example: .config or .lock).
 # Note: Use the 'off' value to disable any of these features.
 ###########################
-#locations-deny-files:changelog|environment|example|install|installation|legalnotice|license|phpunit|readme|update|upgrade|wp-config
-#locations-deny-extensions:7z|ai|alfa|asc|asp|aspx|ba|backup|bak|bash|bat|bin|bkp|bz2|c|cco|cfg|cgi|class|com|conf|cpp|crt|cs|dat|db|dbf|deb|der|dll|dmg|dmp|dump|ear|env|eps|exe|git|gz|h|hg|hqx|img|ini|iso|jad|jar|jardiff|jnlp|jsp|kar|kml|kmz|log|m3u8|mdb|mml|msi|msm|msp|odp|ods|odt|old|orig|original|out|pdb|pem|phar|php#|php_bak|php~|pkg|pl|pm|ppk|prc|ps|py|rar|rdf|rpm|run|save|sea|sh|sit|sql|srv|suspected|svn|swo|swp|sys|tar|taz|tcl|tgz|tk|tmp|tpl|tsl|tz|vb|yml|war|wsf|xspf|z|zip
-#locations-deny-match:/node_modules/|composer\.json|/fixtures/|/behat/
+#locations-deny-files:changelog|legalnotice|license|phpunit|readme|wp-config
+#locations-deny-extensions:7z|ai|alfa|asc|asp|aspx|ba|backup|bak|bash|bat|bin|bkp|bz2|c|cco|cfg|cgi|class|com|conf|cpp|crt|cs|csr|dat|db|db3|dbf|deb|der|dll|dmg|dmp|dump|ear|env|eps|exe|git|gz|h|hg|hqx|img|ini|iso|jad|jar|jardiff|jnlp|jsp|kar|key|kml|kmz|log|lua|mdb|mml|msi|msm|msp|old|orig|original|out|p12|pdb|pem|pfx|phar|php#|php.bak|php.dist|php.old|php.orig|php.save|php.swo|php.swp|php.tmp|php.txt|php_bak|php~|pkg|pl|pm|ppk|prc|ps|py|rar|rb|rdf|rpm|run|s3db|save|sea|sh|sit|sql|sqlite|sqlite3|srv|suspected|svn|swo|swp|sys|tar|taz|tcl|tgz|tk|tmp|tpl|tsl|tz|vb|war|wsf|xspf|yaml|yml|z|zip
+#locations-deny-match:/fixtures/|/behat/|composer.json|composer.lock|package.json|package-lock.json|yarn.lock
 
 
 # Browser Cache for static files
@@ -222,7 +222,7 @@
 # Note: The "expires max;" is applied in Nginx (10 years).
 # Note: Enables the “Expires” and “Cache-Control” response header fields provided that the response code equals 200, 201, 204, 206, 301, 302, 303, 304, 307, or 308.
 # Note: To revert any changes and set the original Webinoly defaults, just #comment this variable and then server-reset.
-#browser-cache-extensions:3gp|3gpp|3g2|3gpp2|aac|asf|asx|atom|avi|avif|bmp|cast|css|cur|doc|docx|eot|flv|gif|heic|htc|ico|jng|jpeg|jpg|js|json|m4a|m4v|mid|midi|mng|mov|mp3|mp4|mpeg|mpg|odg|ogg|ogv|otf|pdf|png|ppt|pptx|ra|rss|rtf|svg|svgz|swf|tif|tiff|ts|ttc|ttf|txt|wasm|wav|wbmp|webm|webmanifest|webp|wml|wmlc|wmv|woff|woff2|xls|xlsx|xpi
+#browser-cache-extensions:3gp|3gpp|3g2|3gpp2|aac|asf|asx|atom|avi|avif|bmp|cast|css|cur|doc|docx|eot|flv|gif|heic|htc|ico|jng|jpeg|jpg|js|json|jxl|m3u8|m4a|m4v|map|mid|midi|mjs|mng|mov|mp3|mp4|mpeg|mpg|odg|odp|ods|odt|ogg|ogv|opus|otf|pdf|png|ppt|pptx|ra|rss|rtf|svg|svgz|swf|tif|tiff|ts|ttc|ttf|txt|vtt|wasm|wav|wbmp|webm|webmanifest|webp|wml|wmlc|wmv|woff|woff2|xls|xlsx|xpi
 
 
 # FastCGI Cache
@@ -244,7 +244,7 @@
 # Note: Use the 'off' value to disable any of these features.
 ###########################
 #wpcache-query-strings:never
-#wpcache-exclude-url:/wp-admin/|/xmlrpc.php|wp-.*.php|index.php|/feed/|.*sitemap.*\.xml|/feed/|/account/|/add_to_cart/|/cart/|/my-account/|/checkout/|/logout/
+#wpcache-exclude-url:/wp-admin/|/xmlrpc.php|wp-.*.php|index.php|.*sitemap.*\.xml|/feed/|/account/|/add_to_cart/|/cart/|/my-account/|/checkout/|/logout/
 #wpcache-exclude-cookie:comment_author|wordpress_[a-f0-9]+|wp-postpass|wordpress_no_cache|wordpress_logged_in|[a-z0-9]+_items_in_cart|[a-z0-9]+_cart_hash
 
 

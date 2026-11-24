@@ -404,7 +404,7 @@ onetwelve_to_onethirteen() {
 # v1.21.4
 onethirteen_to_onefourteen() {
 	# Server reset not needed, just update server version...
-	[[ $oldver == "1.13" ]] && conf_write server-reset skip
+	#[[ $oldver == "1.13" ]] && conf_write server-reset skip
 	
 	# This update is only to update to the new PHP Ondrej PPA, the old one is now deprecated
 	# That's why server reset is not needed
@@ -427,6 +427,11 @@ onethirteen_to_onefourteen() {
 	fi
 }
 
+# v1.22.0
+onefourteen_to_onefiveteen() {
+	sudo webinoly -server-reset=confile
+}
+
 
 [[ $(version $oldver) -lt $(version "1.1") ]] && onezero_to_oneone
 [[ $(version $oldver) -lt $(version "1.2") ]] && oneone_to_onetwo
@@ -442,6 +447,7 @@ onethirteen_to_onefourteen() {
 [[ $(version $oldver) -lt $(version "1.12") ]] && oneeleven_to_onetwelve
 [[ $(version $oldver) -lt $(version "1.13") ]] && onetwelve_to_onethirteen
 [[ $(version $oldver) -lt $(version "1.14") ]] && onethirteen_to_onefourteen
+[[ $(version $oldver) -lt $(version "1.15") ]] && onefourteen_to_onefiveteen
 
 
 api-events_update wysue
