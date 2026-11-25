@@ -185,9 +185,25 @@ nginx_optim() {
 	sudo cat /opt/webinoly/templates/nginx/nginx.conf > /etc/nginx/nginx.conf
 
 	sudo sed -i "/client_max_body_size /c \	client_max_body_size $(check_var max-mb-uploads)m;" /etc/nginx/nginx.conf
+	sudo sed -i "/worker_connections /c \	worker_connections $somax;" /etc/nginx/nginx.conf
 	sudo sed -i "/worker_rlimit_core /c \worker_rlimit_core $fd_per_process;" /etc/nginx/nginx.conf
 	sudo sed -i "/worker_rlimit_nofile /c \worker_rlimit_nofile $fd_per_process;" /etc/nginx/nginx.conf
 	sudo sed -i "/open_file_cache max /c \	open_file_cache max=$(($fd_per_process/3)) inactive=5m;" /etc/nginx/nginx.conf
+	
+	# SSL Cache
+	if [[ $ram -le 2 ]]; then
+		local ssl_cache_size=10
+	elif [[ $ram -le 4 ]]; then
+		local ssl_cache_size=20
+	elif [[ $ram -le 16 ]]; then
+		local ssl_cache_size=50
+	elif [[ $ram -le 32 ]]; then
+		local ssl_cache_size=100
+	else
+		local ssl_cache_size=200
+	fi
+
+	sudo sed -i -E "s/ssl_session_cache\s+shared:SSL:[0-9]+m;/ssl_session_cache shared:SSL:${ssl_cache_size}m;/" /etc/nginx/nginx.conf
 	
 	sudo modprobe tls
 	# This module for some unknown reason is not automatically loaded
@@ -276,10 +292,24 @@ fastcgi_param  HTTP_HOST          $host;
 fastcgi_param  HTTP_PROXY         "";
 fastcgi_param  HTTP_ACCEPT_ENCODING "";
 # WebinolyCustomEnd' >> /etc/nginx/fastcgi_params
-	
+		
 	# FastCGI Cache size: We take 90% of /run folder size! https://github.com/QROkes/webinoly/issues/19
 	[[ -n $(check_var run-folder-size) ]] && local runfoldersize=$(check_var run-folder-size) || local runfoldersize=10
-	sudo sed -i "/fastcgi_cache_path/c \fastcgi_cache_path /run/nginx-cache levels=1:2 keys_zone=WORDPRESS:50m max_size=$(((9*$ramb*$runfoldersize)/1000))m inactive=7d;" /etc/nginx/conf.d/fastcgi.conf
+	
+	# FastCGI Cache size
+	if [[ $ram -le 1 ]]; then
+		local fcgi_size=8
+	elif [[ $ram -le 8 ]]; then
+		local fcgi_size=$((8 * ram))
+	elif [[ $ram -le 16 ]]; then
+		local fcgi_size=64
+	elif [[ $ram -le 32 ]]; then
+		local fcgi_size=128
+	else
+		local fcgi_size=256
+	fi
+
+	sudo sed -i "/fastcgi_cache_path/c \fastcgi_cache_path /run/nginx-cache levels=1:2 keys_zone=WORDPRESS:${fcgi_size}m max_size=$(((9*$ramb*$runfoldersize)/1000))m inactive=7d;" /etc/nginx/conf.d/fastcgi.conf
 	sudo sed -i "/fastcgi_read_timeout/c \fastcgi_read_timeout $(check_var php-max-time)s;" /etc/nginx/conf.d/fastcgi.conf
 	
 	# www-data sftp default uploads permissions 750 and 640, instead of 775 and 664.
