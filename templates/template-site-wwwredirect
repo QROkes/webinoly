@@ -4,7 +4,7 @@ server {
 	listen [::]:80;
 	#server_name;
 
-	include common/headers-http.conf;
+	include common/headers-https.conf;
 	#return 301;
 }
 # WebinolyWWWredirectEnd

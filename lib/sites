@@ -958,6 +958,7 @@ force_redirect() {
 	
 	# If SSL is enabled insert after that - First redirect should be to HTTPS due to HSTS.
 	if [[ $(is_ssl $domain) == "false" && $force_redirect =~ ^(www|root)$ ]]; then
+		sudo sed -i '/WebinolyWWWredirectStart/,/WebinolyWWWredirectEnd/{/headers-https/d}' /tmp/template-site-wwwredirect
 		sudo sed -i '1r /tmp/template-site-wwwredirect' /etc/nginx/sites-available/$domain
 		
 		# Admin Tools!
@@ -977,7 +978,6 @@ force_redirect() {
 		sudo sed -i '/listen \[::\]:443/a \	listen [::]:443 quic;' /tmp/template-site-wwwredirect
 	
 		if [[ -z $ignore_ssl ]]; then
-			sudo sed -i '/headers-http.conf/a \	include common/headers-https.conf;' /tmp/template-site-wwwredirect
 			sudo sed -i '/server_name /r /opt/webinoly/templates/template-site-ssl' /tmp/template-site-wwwredirect
 			
 			local ssl_cer=$(sed -n -e '/WebinolyNginxServerStart/,$p' /etc/nginx/sites-available/$domain | grep -F "ssl_certificate " | tr -d '\t')
