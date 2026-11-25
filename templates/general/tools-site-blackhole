@@ -6,10 +6,9 @@ server {
 	listen <port> quic reuseport default_server;
 	listen [::]:<port> quic reuseport default_server;
 
-	ssl_certificate /etc/ssl/certs/webinoly-blackhole.crt.pem;
-	ssl_certificate_key /etc/ssl/private/webinoly-blackhole.key.pem;
-	error_page 497  https://$host:$server_port$request_uri;
-	
+	# Don't add error_page 497 here; let TLS handshake reject or default 400 handle it.
+
+	ssl_reject_handshake on;
 	return 444;
 }
 # WebinolyToolsEndBlackhole

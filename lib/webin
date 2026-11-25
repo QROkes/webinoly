@@ -427,25 +427,6 @@ _EOF_
 }
 
 
-remove_domain_default_site() {
-	# In case we have a domain as default before.
-	if ! [[ $(conf_read default-site) =~ ^(default|blackhole)$ || -z $(conf_read default-site) ]]; then
-		[[ ! -L /etc/nginx/sites-enabled/default && -f /etc/nginx/sites-available/default ]] && sudo ln -s /etc/nginx/sites-available/default /etc/nginx/sites-enabled/default
-		remove_nginx_default_server $(conf_read default-site)
-	fi
-}
-
-
-create_blackhole_cert() {
-	if [[ ! -f /etc/ssl/certs/webinoly-blackhole.crt.pem ]]; then
-		# REMOVE: Temporal fix affecting openssl 1.1.1 - https://www.mail-archive.com/debian-bugs-dist@lists.debian.org/msg1603717.html
-		sudo touch /root/.rnd
-		
-		sudo openssl req -new -newkey rsa:2048 -days 36500 -nodes -x509 -subj "/C=US/ST=Denial/L=Springfield/O=Dis/CN=blackhole" -keyout /etc/ssl/private/webinoly-blackhole.key.pem  -out /etc/ssl/certs/webinoly-blackhole.crt.pem > /dev/null 2>&1
-	fi
-}
-
-
 webinoly_update() {
 	# Update: sudo webinoly -update
 	# Update from branch: sudo webinoly -update=beta
@@ -780,7 +761,6 @@ set_tools_site() {
 			
 			sudo sed -i '/header.conf;/c \	include common/headers.conf;' /etc/nginx/sites-available/$ADMIN_TOOLS_SITE
 			sudo sed -i "/WebinolySSLend/i \	error_page 497  https:\/\/\$host:\$server_port\$request_uri;" /etc/nginx/sites-available/$ADMIN_TOOLS_SITE
-			create_blackhole_cert
 		fi
 		
 		# Default blackhole for requests different from our assigned Tools-Site
@@ -788,8 +768,7 @@ set_tools_site() {
 		sudo sed -i '/Webinoly Admin-Tools NGINX CONFIGURATION/r /opt/webinoly/templates/general/tools-site-blackhole' /etc/nginx/sites-available/$ADMIN_TOOLS_SITE
 		sudo sed -i "/WebinolyToolsStartBlackhole/,/WebinolyToolsEndBlackhole/{s/<port>/$(conf_read tools-port)/}" /etc/nginx/sites-available/$ADMIN_TOOLS_SITE
 		if [[ $(is_ssl $tools_site) == "false" ]]; then
-			sudo sed -i "/WebinolyToolsStartBlackhole/,/WebinolyToolsEndBlackhole/{/ssl_certificate/d}" /etc/nginx/sites-available/$ADMIN_TOOLS_SITE
-			sudo sed -i "/WebinolyToolsStartBlackhole/,/WebinolyToolsEndBlackhole/{/error_page/d}" /etc/nginx/sites-available/$ADMIN_TOOLS_SITE
+			#sudo sed -i "/WebinolyToolsStartBlackhole/,/WebinolyToolsEndBlackhole/{/ssl_reject_handshake /d}" /etc/nginx/sites-available/$ADMIN_TOOLS_SITE
 			sudo sed -i "/WebinolyToolsStartBlackhole/,/WebinolyToolsEndBlackhole/{s/ssl //}" /etc/nginx/sites-available/$ADMIN_TOOLS_SITE
 			sudo sed -i "/WebinolyToolsStartBlackhole/,/WebinolyToolsEndBlackhole/{/quic reuseport/d}" /etc/nginx/sites-available/$ADMIN_TOOLS_SITE
 			echo "${red}It's highly recommended having an SSL Cert enabled on this site. ${end}"
@@ -1181,6 +1160,15 @@ nginx_blockip() {
 }
 
 
+remove_domain_default_site() {
+	# In case we have a domain as default before.
+	if ! [[ $(conf_read default-site) =~ ^(default|blackhole)$ || -z $(conf_read default-site) ]]; then
+		[[ ! -L /etc/nginx/sites-enabled/default && -f /etc/nginx/sites-available/default ]] && sudo ln -s /etc/nginx/sites-available/default /etc/nginx/sites-enabled/default
+		remove_nginx_default_server $(conf_read default-site)
+	fi
+}
+
+
 set_default_nginx_response() {
 	if [[ $default_site == true ]]; then
 		echo "${blu}${bol}Please, enter a valid option to set the Default-Site server response.${end}"
@@ -1192,11 +1180,10 @@ set_default_nginx_response() {
 		if [[ -f /opt/webinoly/templates/source/default ]]; then
 			sudo cat /opt/webinoly/templates/source/default >| /etc/nginx/sites-available/default
 			sudo sed -i 's/listen 80 default_server;/listen 80 reuseport backlog=<somax> deferred default_server;/' /etc/nginx/sites-available/default
-			sed -i '/listen 80 /a 	listen [::]:80 reuseport backlog=<somax> deferred default_server;' /etc/nginx/sites-available/default
+			sed -i '/listen 80 /a\    listen [::]:80 reuseport backlog=<somax> deferred default_server;' /etc/nginx/sites-available/default
 			remove_domain_default_site
 			
 			# Port 443 blackhole
-			create_blackhole_cert
 			sudo sed -i '0r /opt/webinoly/templates/general/nginx-blackhole' /etc/nginx/sites-available/default
 			sudo sed -i "s/<somax>/$(($somax/2))/g" /etc/nginx/sites-available/default
 			sudo sed -i '/NonSSL/,/NonSSLend/{/.*/d}' /etc/nginx/sites-available/default
@@ -1212,7 +1199,6 @@ set_default_nginx_response() {
 		sudo cat /opt/webinoly/templates/general/nginx-blackhole >| /etc/nginx/sites-available/default
 		sudo sed -i "s/<somax>/$(($somax/2))/g" /etc/nginx/sites-available/default
 		remove_domain_default_site
-		create_blackhole_cert
 		conf_write default-site blackhole
 		conf_write default-response blackhole
 		echo "${gre}Blackhole Nginx site was successfully assigned as default site!${end}"
@@ -1229,7 +1215,6 @@ set_default_nginx_response() {
 			
 			# If default site is Non-SSL, we need add a blackhole for port 443.
 			if [[ $(is_ssl $default_site) == "false" ]]; then
-				create_blackhole_cert
 				sudo sed -i '1r /opt/webinoly/templates/general/nginx-blackhole' /etc/nginx/sites-available/$default_site
 				sudo sed -i '/NonSSL/,/NonSSLend/{/.*/d}' /etc/nginx/sites-available/$default_site
 			else

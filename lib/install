@@ -18,7 +18,7 @@ nginx_install() {
 	# In reinstalation (after purge with keep-data) this file don't exist
 	if [[ -f /etc/nginx/conf.d/default.conf ]]; then
 		sudo sed -i 's/listen.*80;/listen 80 default_server;/' /etc/nginx/conf.d/default.conf
-		sudo sed -i 's/listen.*\[::\]:80;/listen [::]:80 default_server;/' /etc/nginx/conf.d/default.conf
+		sudo sed -i 's/listen.*\[::\]:80;/listen [::]:80 default_server;/' /etc/nginx/conf.d/default.conf # In case it exists...
 		sudo mv /etc/nginx/conf.d/default.conf /etc/nginx/sites-available/default
 		sudo ln -s /etc/nginx/sites-available/default /etc/nginx/sites-enabled/default
 	fi
@@ -288,7 +288,7 @@ fastcgi_param  HTTP_ACCEPT_ENCODING "";
 
 	# Check for dynamic variables.
 	sudo systemctl restart nginx # We need to kill the process, don't use reload (I don't know why here, but it's needed!)
-	[[ -n $(conf_read default-response) ]] && sudo webinoly -default-site=$(conf_read default-response)
+	[[ -n $(conf_read default-response) ]] && sudo webinoly -default-site=$(conf_read default-response) || sudo webinoly -default-site=default
 	[[ -n $(conf_read tools-port-set) ]] && sudo webinoly -tools-port=$(conf_read tools-port-set)
 	[[ -n $(conf_read tools-site) ]] && sudo webinoly -tools-site=$(conf_read tools-site)
 	[[ $(conf_read global-access-log-off) =~ ^(false|purged)$ ]] && sudo log -access-log=on || sudo log -access-log=off
