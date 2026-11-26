@@ -194,10 +194,12 @@
 # Note: For example, 5m10 (5 requests per minute per IP with 10 burst). Or 10s30 (10 requests per second per IP with 30 burst)
 # Note: You will see "Error 429 - Too many requests" when rate limit is exceded. Adjust according to your needs.
 # Note: It can help protect against DDoS attacks by limiting the incoming request rate to a value typical for real users.
+# Note: ratelimit is global and ratelimit-php is optional and only for PHP requests.
 # Note: https://blog.nginx.org/blog/rate-limiting-nginx
 #ratelimit-whitelist-ip:1.1.1.1,2.2.2.2
 #ratelimit-conn:5
-#ratelimit:5m10
+#ratelimit:20m40
+#ratelimit-php:5m10
 
 
 # Block/Deny files and extensions

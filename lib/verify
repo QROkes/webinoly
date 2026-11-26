@@ -514,6 +514,8 @@ if [[ -z $critical_mode ]]; then
 		if [[ -z $(conf_read ratelimit) || ! -f /etc/nginx/conf.d/ratelimit.conf ]]; then
 			echo "${dim}- [WARNING] Rate Limiting is currently OFF. Your backend is exposed to unthrottled requests, making it an easy target for malicious scrapers and DoS. ${end}${red}"
 			local ver_two_war="1"
+		elif [[ $(conf_read php) == "true" && -n $(conf_read ratelimit) && -f /etc/nginx/conf.d/ratelimit.conf && -z $(conf_read ratelimit-php) ]]; then
+			echo "${blu}${dim}- [INFO] Global Rate Limit is active. Enabling PHP rate limiting is also recommended to protect PHP endpoints.${end}${red}"
 		fi
 		
 		# Check Nginx Branch in Configuration File

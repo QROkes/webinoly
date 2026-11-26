@@ -242,9 +242,9 @@ nginx_optim() {
 		local burst="${BASH_REMATCH[3]}"
 		
 		cp -p /opt/webinoly/templates/general/ratelimit.conf /etc/nginx/conf.d/
-		sed -i "s|rate=5r/m;|rate=${rate}r/${time};|" /etc/nginx/conf.d/ratelimit.conf
-		sed -i "s|burst=10 nodelay;|burst=${burst} nodelay;|" /etc/nginx/conf.d/ratelimit.conf
-		sed -i "s/22222/$(conf_read tools-port)/g"  /etc/nginx/conf.d/ratelimit.conf
+		sed -i "s|zone=abuser_limit:10m rate=20r/m;|zone=abuser_limit:10m rate=${rate}r/${time};|" /etc/nginx/conf.d/ratelimit.conf
+		sed -i "s|abuser_limit burst=40 nodelay;|abuser_limit burst=${burst} nodelay;|" /etc/nginx/conf.d/ratelimit.conf
+		sed -i "s/22222/$(conf_read tools-port)/g" /etc/nginx/conf.d/ratelimit.conf
 		
 		if [[ -n $(conf_read ratelimit-conn) && $(conf_read ratelimit-conn) =~ ^[0-9]+$ ]]; then
 			sed -i "s|limit_conn conn_limit 5;|limit_conn conn_limit $(conf_read ratelimit-conn);|" /etc/nginx/conf.d/ratelimit.conf
@@ -259,6 +259,21 @@ nginx_optim() {
 				[[ $(is_ip $ip) == "true" ]] && sed -i "/default \$cookie_key;/i\	${ip} \"\";" /etc/nginx/conf.d/ratelimit.conf
 				local c=$(($c+1))
 			done
+		fi
+		
+		# PHP Rate Limit
+		local rate_value_php=$(conf_read ratelimit-php) # Needed for bash_rematch
+		if [[ -n $rate_value_php && $rate_value_php =~ ^([0-9]+)([sm])([0-9]+)$ ]]; then
+			local ratephp="${BASH_REMATCH[1]}"
+			local timephp="${BASH_REMATCH[2]}"
+			local burstphp="${BASH_REMATCH[3]}"
+			
+			sed -i "s|zone=abuser_limit_php:10m rate=5r/m;|zone=abuser_limit_php:10m rate=${ratephp}r/${timephp};|" /etc/nginx/conf.d/ratelimit.conf
+			sed -i "/include fastcgi_params;/i\	limit_req zone=abuser_limit_php burst=${burstphp} nodelay;" /etc/nginx/common/php.conf
+			sed -i "/include fastcgi_params;/i\	limit_req zone=abuser_limit_php burst=${burstphp} nodelay;" /etc/nginx/common/wpfc.conf
+			
+		else
+			sed -i "/zone=abuser_limit_php/d" /etc/nginx/conf.d/ratelimit.conf
 		fi
 		
 		echo "${gre}${dim}Rate Limiting (Nginx) successfully configured! ${end}"
@@ -359,7 +374,7 @@ fastcgi_param  HTTP_ACCEPT_ENCODING "";
 
 	init_nginx
 	conf_write nginx-optim true
-	sudo systemctl reload nginx
+	sudo systemctl restart nginx # reload is not enough for rate limit
 	echo "${gre}Nginx has been successfully Optimized by Webinoly! ${end}"
 	api-events_update in4
 }
