@@ -1062,7 +1062,7 @@ stack_builder() {
 		[[ $2 == "php" && $(conf_read php) != "true" ]] && php_install && php_optim && php_tool_site
 		[[ ( $2 == "php" || $4 == "postfix" ) && $(conf_read php) == "true" && $(conf_read php-tool-postfix) != "true" && $4 != "light" ]] && php_tool_postfix
 		[[ ( $2 == "php" || $4 == "redis" ) && $(conf_read php) == "true" && $(conf_read php-tool-redis) != "true" ]] && ! [[ $4 =~ ^(light|basic)$ ]] && php_tool_redis
-		[[ ( $2 == "php" || $4 == "memcached" ) && $(conf_read php) == "true" && $(conf_read php-tool-memcached) != "true" ]] && ! [[ $4 =~ ^(light|basic)$ ]] && php_tool_memcached
+		[[ $4 == "memcached" && $(conf_read php) == "true" && $(conf_read php-tool-memcached) != "true" ]] && php_tool_memcached # Not included by default in LEMP
 		
 		if [[ $3 == "mysql-client" && $(conf_read mysql-client) != "true" ]]; then
 			mysql_client_install
