@@ -30,6 +30,16 @@ bkp_rclone() {
 		exit 1
 	fi
 	
+	# RClone Self Update
+	if [[ ! -f /var/spool/cron/crontabs/root ]]; then
+		sudo touch /var/spool/cron/crontabs/root
+		sudo chmod 600 /var/spool/cron/crontabs/root
+		sudo chown root:crontab /var/spool/cron/crontabs/root
+	fi
+	if [[ -z $( grep -F "rclone selfupdate" /var/spool/cron/crontabs/root ) ]]; then
+		echo '@monthly rclone selfupdate > /dev/null' | sudo tee -a /var/spool/cron/crontabs/root > /dev/null
+	fi
+	
 	
 	if [[ -n $run ]]; then
 		[[ -z $bucket || $bucket == "true" ]] && read -p "${gre}S3 Bucket name: ${end}" bucket
