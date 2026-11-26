@@ -224,8 +224,8 @@ EOF
 
 
     # Disable Transparent Huge Pages
-    if [[ ! -f /etc/systemd/system/webinoly-disable-thp.service ]]; then
-        sudo tee /etc/systemd/system/webinoly-disable-thp.service >/dev/null <<'EOF'
+	if [[ ! -f /etc/systemd/system/webinoly-disable-thp.service ]]; then
+		tee /etc/systemd/system/webinoly-disable-thp.service >/dev/null <<'EOF'
 [Unit]
 Description=Disable Transparent Huge Pages (THP)
 
@@ -237,8 +237,10 @@ ExecStart=/bin/sh -c "echo never > /sys/kernel/mm/transparent_hugepage/enabled &
 WantedBy=multi-user.target
 EOF
     fi
-    sudo systemctl start webinoly-disable-thp >/dev/null 2>&1
-    sudo systemctl enable webinoly-disable-thp >/dev/null 2>&1
+	
+	chmod 0644 /etc/systemd/system/webinoly-disable-thp.service
+	systemctl start webinoly-disable-thp >/dev/null 2>&1
+	systemctl enable webinoly-disable-thp >/dev/null 2>&1
 
     # Increase /run tmpfs size (disabled by default)
 	if [[ -n $(check_var run-folder-size) ]]; then
@@ -318,42 +320,46 @@ linux_purge() {
 
 init_nginx() {
     # Remove NGINX overrides
-    sudo rm -rf /etc/systemd/system/nginx.service.d
+    rm -rf /etc/systemd/system/nginx.service.d
 
 	[[ $(conf_read nginx) != "true" || $(conf_read kernel-optim) == "false" || $1 == "purge" ]] && return
 
     # NGINX systemd override
-    [[ ! -d /etc/systemd/system/nginx.service.d ]] && sudo mkdir -p /etc/systemd/system/nginx.service.d
+    [[ ! -d /etc/systemd/system/nginx.service.d ]] && mkdir -p /etc/systemd/system/nginx.service.d
     sudo tee /etc/systemd/system/nginx.service.d/nofile_limit.conf >/dev/null <<EOF
 [Service]
 LimitNOFILE=${fd_per_process}
 EOF
 
-	sudo systemctl daemon-reload
-	sudo systemctl restart nginx
+	chmod 0755 /etc/systemd/system/nginx.service.d
+	chmod 0644 /etc/systemd/system/nginx.service.d/nofile_limit.conf
+	systemctl daemon-reload
+	systemctl restart nginx
 }
 
 init_php() {
-    # Remove PHP-FPM overrides (all versions)
-    sudo rm -rf /etc/systemd/system/php*-fpm.service.d
+	# Remove PHP-FPM overrides (all versions)
+	rm -rf /etc/systemd/system/php*-fpm.service.d
 	
 	[[ $(conf_read php) != "true" || $(conf_read kernel-optim) == "false" || $1 == "purge" ]] && return
 
-    # PHP-FPM systemd overrides (handle multiple versions)
-    for svc in $(systemctl list-unit-files | awk '/php.*fpm\.service/ {print $1}'); do
-        dir="/etc/systemd/system/${svc}.d"
-        [[ ! -d "$dir" ]] && sudo mkdir -p "$dir"
-        sudo tee "$dir/nofile_limit.conf" >/dev/null <<EOF
+	# PHP-FPM systemd overrides (handle multiple versions)
+	for svc in $(systemctl list-unit-files | awk '/php.*fpm\.service/ {print $1}'); do
+		dir="/etc/systemd/system/${svc}.d"
+		[[ ! -d "$dir" ]] && sudo mkdir -p "$dir"
+		tee "$dir/nofile_limit.conf" >/dev/null <<EOF
 [Service]
 LimitNOFILE=${fd_per_process}
 EOF
-    done
+	done
 	
+	chmod 0755 $dir
+	chmod 0644 $dir/nofile_limit.conf
 	sudo systemctl daemon-reload
 	
 	for svc in $(systemctl list-units --type=service | awk '/php.*fpm\.service/ {print $1}'); do
-        sudo systemctl restart "$svc"
-    done
+		sudo systemctl restart "$svc"
+	done
 	
 	# Ondrej is not creating the generic symlink anymore... https://codeberg.org/oerdnj/deb.sury.org/issues/114
 	if [[ ! -L /run/php/php-fpm.sock ]]; then
@@ -366,29 +372,31 @@ EOF
 }
 
 init_mysql() {
-    # Remove MariaDB/MySQL overrides
-    sudo rm -rf /etc/systemd/system/mariadb.service.d
-    sudo rm -rf /etc/systemd/system/mysql.service.d
+	# Remove MariaDB/MySQL overrides
+	rm -rf /etc/systemd/system/mariadb.service.d
+	rm -rf /etc/systemd/system/mysql.service.d
 
 	[[ $(conf_read mysql) != "true" || $(conf_read kernel-optim) == "false" || $1 == "purge" ]] && return
 
-    # MariaDB/MySQL: raise NOFILE and AIO headroom via systemd if present
-    for svc in mariadb.service mysql.service; do
-        if systemctl list-unit-files | grep -q "^${svc}"; then
-            dir="/etc/systemd/system/${svc}.d"
-            [[ ! -d "$dir" ]] && sudo mkdir -p "$dir"
-            sudo tee "$dir/limits.conf" >/dev/null <<EOF
+	# MariaDB/MySQL: raise NOFILE and AIO headroom via systemd if present
+	for svc in mariadb.service mysql.service; do
+		if systemctl list-unit-files | grep -q "^${svc}"; then
+			dir="/etc/systemd/system/${svc}.d"
+			[[ ! -d "$dir" ]] && mkdir -p "$dir"
+			tee "$dir/limits.conf" >/dev/null <<EOF
 [Service]
 LimitNOFILE=${fd_per_process}
 LimitNPROC=65535
 LimitMEMLOCK=infinity
 EOF
-        fi
-    done
+		fi
+		
+		chmod 0755 $dir
+		chmod 0644 $dir/limits.conf
+	done
 
 	cnf_write open_files_limit ${fd_per_process}
-	
-	sudo systemctl daemon-reload
+	systemctl daemon-reload
 	
 	for svc in mariadb mysql; do
 		sudo systemctl is-active --quiet "$svc" && sudo systemctl restart "$svc"
