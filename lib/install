@@ -242,12 +242,12 @@ nginx_optim() {
 		local burst="${BASH_REMATCH[3]}"
 		
 		cp -p /opt/webinoly/templates/general/ratelimit.conf /etc/nginx/conf.d/
-		sed -i "s|zone=abuser_limit:10m rate=20r/m;|zone=abuser_limit:10m rate=${rate}r/${time};|" /etc/nginx/conf.d/ratelimit.conf
-		sed -i "s|abuser_limit burst=40 nodelay;|abuser_limit burst=${burst} nodelay;|" /etc/nginx/conf.d/ratelimit.conf
+		sed -i -E "s|(zone=abuser_limit:)[0-9]+[a-z]+ rate=[0-9]+r/[a-z]+;|\110m rate=${rate}r/${time};|" /etc/nginx/conf.d/ratelimit.conf
+		sed -i -E "s|(abuser_limit burst=)[0-9]+( nodelay;)|\1${burst}\2|" /etc/nginx/conf.d/ratelimit.conf
 		sed -i "s/22222/$(conf_read tools-port)/g" /etc/nginx/conf.d/ratelimit.conf
 		
 		if [[ -n $(conf_read ratelimit-conn) && $(conf_read ratelimit-conn) =~ ^[0-9]+$ ]]; then
-			sed -i "s|limit_conn conn_limit 5;|limit_conn conn_limit $(conf_read ratelimit-conn);|" /etc/nginx/conf.d/ratelimit.conf
+			sed -i -E "s|limit_conn abuser_limit_conn [0-9]+;|limit_conn abuser_limit_conn $(conf_read ratelimit-conn);|" /etc/nginx/conf.d/ratelimit.conf
 		fi
 		
 		if [[ -n $(conf_read ratelimit-whitelist-ip) ]]; then
@@ -268,7 +268,7 @@ nginx_optim() {
 			local timephp="${BASH_REMATCH[2]}"
 			local burstphp="${BASH_REMATCH[3]}"
 			
-			sed -i "s|zone=abuser_limit_php:10m rate=5r/m;|zone=abuser_limit_php:10m rate=${ratephp}r/${timephp};|" /etc/nginx/conf.d/ratelimit.conf
+			sed -i -E "s|(zone=abuser_limit_php:[0-9]+[a-z]+ rate=)[0-9]+r/[a-z]+;|\1${ratephp}r/${timephp};|" /etc/nginx/conf.d/ratelimit.conf
 			sed -i "/include fastcgi_params;/i\	limit_req zone=abuser_limit_php burst=${burstphp} nodelay;" /etc/nginx/common/php.conf
 			sed -i "/include fastcgi_params;/i\	limit_req zone=abuser_limit_php burst=${burstphp} nodelay;" /etc/nginx/common/wpfc.conf
 			

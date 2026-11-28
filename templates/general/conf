@@ -197,9 +197,9 @@
 # Note: ratelimit is global and ratelimit-php is optional and only for PHP requests.
 # Note: https://blog.nginx.org/blog/rate-limiting-nginx
 #ratelimit-whitelist-ip:1.1.1.1,2.2.2.2
-#ratelimit-conn:5
-#ratelimit:20m40
-#ratelimit-php:5m10
+#ratelimit-conn:20
+#ratelimit:30m60
+#ratelimit-php:10m20
 
 
 # Block/Deny files and extensions
