@@ -1726,6 +1726,14 @@ check_var() {
 			local out=$(conf_read wpcache-exclude-cookie)
 		fi
 	
+	# FastCGI Cache: Exclude Cookie
+	elif [[ $1 == "ratelimit-exclude-cookie" ]]; then
+		if [[ -z $(conf_read ratelimit-exclude-cookie) ]]; then
+			local out="wordpress_logged_in"
+		else
+			local out=$(conf_read ratelimit-exclude-cookie)
+		fi
+	
 	# Nginx Error Log Level
 	elif [[ $1 == "nginx-error-log-level" ]]; then
 		[[ -n $(conf_read nginx-error-log-level) && $(conf_read nginx-error-log-level) =~ ^(info|notice|warn|error|crit|alert|emerg)$ ]] && local out=$(conf_read nginx-error-log-level) || local out="false"

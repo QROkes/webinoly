@@ -248,9 +248,22 @@ nginx_optim() {
 			sed -i -E "s|limit_conn abuser_limit_conn [0-9]+;|limit_conn abuser_limit_conn $(conf_read ratelimit-conn);|" /etc/nginx/conf.d/ratelimit.conf
 		fi
 		
-		if [[ -n $(conf_read ratelimit-whitelist-ip) ]]; then
+		# Exclude Cookies
+		local a=1
+		local cookies=$(check_var ratelimit-exclude-cookie)
+		[[ -n $cookies && -z $(echo $cookies | cut -d'|' -f $a -s) ]] && cookies="${cookies}|"
+		while [[ -n $(echo $cookies | cut -d'|' -f $a) ]]
+		do  
+			local cookie=$(echo $cookies | cut -d'|' -f $a)
+			[[ -n $cookie ]] && sed -i "/default \$binary_remote_addr;/i\	~${cookie} \"\";" /etc/nginx/conf.d/ratelimit.conf
+			local a=$(($a+1))
+		done
+				
+		# Exclude IP
+		if [[ -n $(conf_read ratelimit-exclude-ip) ]]; then
 			local c=1
-			local ips=$(conf_read ratelimit-whitelist-ip)
+			local ips=$(conf_read ratelimit-exclude-ip)
+			[[ -n $ips && -z $(echo $ips | cut -d',' -f $a -s) ]] && ips="${ips},"
 			while [[ -n $(echo $ips | cut -d',' -f $c) ]]
 			do  
 				local ip=$(echo $ips | cut -d',' -f $c)
@@ -268,6 +281,7 @@ nginx_optim() {
 			
 			sed -i -E "s|(zone=abuser_limit_php:[0-9]+[a-z]+ rate=)[0-9]+r/[a-z]+;|\1${ratephp}r/${timephp};|" /etc/nginx/conf.d/ratelimit.conf
 			sed -i "/include fastcgi_params;/i\	limit_req zone=abuser_limit_php burst=${burstphp} nodelay;" /etc/nginx/common/php.conf
+			sed -i "/include fastcgi_params;/i\	limit_req zone=abuser_limit_php burst=${burstphp} nodelay;" /etc/nginx/common/phpx.conf
 			sed -i "/include fastcgi_params;/i\	limit_req zone=abuser_limit_php burst=${burstphp} nodelay;" /etc/nginx/common/wpfc.conf
 		else
 			sed -i "/zone=abuser_limit_php/d" /etc/nginx/conf.d/ratelimit.conf
@@ -287,6 +301,7 @@ nginx_optim() {
 			sed -i "/zone=abuser_limit_custom/d" /etc/nginx/conf.d/ratelimit.conf
 		fi
 		
+		sed -i "/ # Example/d" /etc/nginx/conf.d/ratelimit.conf
 		echo "${gre}${dim}Rate Limiting (Nginx) successfully configured! ${end}"
 	else
 		sudo sed -i '/# Step 1/,/# Step 4/{/.*/d}' /etc/nginx/conf.d/ratelimit.conf

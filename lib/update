@@ -430,6 +430,10 @@ onethirteen_to_onefourteen() {
 # v1.22.0
 onefourteen_to_onefiveteen() {
 	sudo webinoly -server-reset=confile
+	if [[ -n $(conf_read ratelimit-whitelist-ip) ]]; then
+		conf_write ratelimit-exclude-ip $(conf_read ratelimit-whitelist-ip)
+		conf_delete ratelimit-whitelist-ip
+	fi
 }
 
 
