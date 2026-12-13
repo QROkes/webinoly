@@ -2,7 +2,7 @@
 
 # Webinoly Server Manager Plugin
 # Syntax: webinoly <option> <argument>
-# Options: -update, -server-reset, -verify, -dbpass, -tools-port, -sftp, -cache-valid, -uninstall, -info, -external-sources-update, -clear-cache, -version, -blockip, -dynvar, -default-site, -tools-site, -mysql-password, -smtp, -backup, -aws-s3-credentials, -db-import, -send-to-s3, -custom-headers, -skip-cache, -skip-cookie-cache, -query-string-cache, -query-string-never-cache, -email, -export, -import, -mysql-public-access
+# Options: -update, -server-reset, -verify, -dbpass, -tools-port, -sftp, -cache-valid, -uninstall, -info, -external-sources-update, -clear-cache, -version, -blockip, -dynvar, -default-site, -tools-site, -mysql-password, -smtp, -backup, -aws-s3-credentials, -db-import, -send-to-s3, -custom-headers, -email, -export, -import, -mysql-public-access
 # Arguments: -profile, -list, -bucket, -source, -delete, -delete-all, -run, -restore, -wp, -destination, -date, -info, -file, -no-recovery, -recalculate, -dbname, -skip-db, -filename, -overwrite, -value, -bind, -access-key-id, -secret-access-key, -region, -exclude-other-filesystems
 
 source /opt/webinoly/lib/webin
@@ -220,15 +220,6 @@ elif [[ -n $info ]]; then
 
 elif [[ -n $custom_headers ]]; then
 	http_header_custom
-
-
-elif [[ -n $query_string_cache || -n $query_string_never_cache || -n $skip_cache || -n $skip_cookie_cache ]]; then
-	check_for_nginx
-	custom_cache_global
-elif [[ -n $query_string_cache_default ]]; then
-	echo "${red}[ERROR] This option (-query-string-cache-default) is only enabled for specific sites using Custom Cache!"
-	echo "${blu}${dim}The option you are looking for is only available in the Webinoly configuration file. (wpcache-query-strings)${end}"
-	exit 1
 
 
 elif [[ -n $email ]]; then

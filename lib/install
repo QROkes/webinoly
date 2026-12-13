@@ -316,18 +316,33 @@ EOF
 	fi
 	
 	# WP Cache
-	[[ $(check_var wpcache-query-strings) =~ ^(all|off)$ ]] && sudo sed -i '/# URL with a query string should always go to php/,/\} #End/{/.*/d}' /etc/nginx/common/wpfc.conf
+	[[ ! -f apps.d/global*custom_cache.conf ]] && sudo sed -i '/custom_cache.conf;/d' /etc/nginx/common/wpfc.conf # Legacy support
+	[[ $(check_var wpcache-query-strings) =~ ^(all|off)$ ]] && sudo sed -i 's/default 1;/default 0;/' /etc/nginx/conf.d/wpfc.conf
 	
 	if [[ $(check_var wpcache-exclude-url) != "off" ]]; then
-		sudo sed -i "s#<wpcache-exclude-url>#$(check_var wpcache-exclude-url)#" /etc/nginx/common/wpfc.conf
-	else
-		sudo sed -i "/# Don't cache URL containing the following segments/,/\} #End/{/.*/d}" /etc/nginx/common/wpfc.conf
+		local x=1
+		local excludeurls=$(check_var wpcache-exclude-url)
+		[[ -n $excludeurls && -z $(echo $excludeurls | cut -d'|' -f $x -s) ]] && excludeurls="${excludeurls}|"
+		while [[ -n $(echo $excludeurls | cut -d'|' -f $x) ]]
+		do  
+			local excludeurl=$(echo $excludeurls | cut -d'|' -f $x)
+			[[ -n $excludeurl ]] && sed -i "/default \$wpfc_skip_qs;/i\	~*${excludeurl} 1;" /etc/nginx/conf.d/wpfc.conf
+			local x=$(($x+1))
+		done
 	fi
 	if [[ $(check_var wpcache-exclude-cookie) != "off" ]]; then
-		sudo sed -i "s#<wpcache-exclude-cookie>#$(check_var wpcache-exclude-cookie)#" /etc/nginx/common/wpfc.conf
-	else
-		sudo sed -i "/# Don't use the cache for logged in users or/,/\} #End/{/.*/d}" /etc/nginx/common/wpfc.conf
+		local y=1
+		local excludecookies=$(check_var wpcache-exclude-cookie)
+		[[ -n $excludecookies && -z $(echo $excludecookies | cut -d'|' -f $y -s) ]] && excludecookies="${excludecookies}|"
+		while [[ -n $(echo $excludecookies | cut -d'|' -f $y) ]]
+		do  
+			local excludecookie=$(echo $excludecookies | cut -d'|' -f $y)
+			[[ -n $excludecookie ]] && sed -i "/default \$wpfc_skip_uri;/i\	~*${excludecookie} 1;" /etc/nginx/conf.d/wpfc.conf
+			local y=$(($y+1))
+		done
 	fi
+	
+	sed -i "/ # Example/d" /etc/nginx/conf.d/wpfc.conf
 	
 	# Remove it, then add it again to prevent multiple # for each server-reset
 	sudo sed -i '/ SERVER_NAME /s/#//' /etc/nginx/fastcgi_params
@@ -362,6 +377,12 @@ fastcgi_param  HTTP_ACCEPT_ENCODING "";
 
 	sudo sed -i "/fastcgi_cache_path/c \fastcgi_cache_path /run/nginx-cache levels=1:2 keys_zone=WORDPRESS:${fcgi_size}m max_size=$(((9*$ramb*$runfoldersize)/1000))m inactive=7d;" /etc/nginx/conf.d/fastcgi.conf
 	sudo sed -i "/fastcgi_read_timeout/c \fastcgi_read_timeout $(check_var php-max-time)s;" /etc/nginx/conf.d/fastcgi.conf
+
+	if [[ $(conf_read fastcgi-ignore-querystring) == "true" ]]; then
+		sed -i '/proxy_cache_key/s/\$request_uri/\$clean_request_uri/' /etc/nginx/conf.d/fastcgi.conf
+		sed -i '/fastcgi_cache_key/s/\$request_uri/\$clean_request_uri/' /etc/nginx/conf.d/fastcgi.conf
+		sed -i '/proxy_cache_key/i map $request_uri $clean_request_uri { ~^([^?]*) $1; }' /etc/nginx/conf.d/fastcgi.conf
+	fi
 	
 	# www-data sftp default uploads permissions 750 and 640, instead of 775 and 664.
 	sudo sed -i '/USERGROUPS_ENAB /c \USERGROUPS_ENAB no' /etc/login.defs

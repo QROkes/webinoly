@@ -2,8 +2,8 @@
 
 # Site Manager Plugin (Create, delete and de/activate)
 # Syntax: site <domain> <option> <argument>
-# Options: -html, -php, -mysql, -wp, -parked, -proxy, -empty, -on, -off, -delete, -delete-all, -list, -cache, -ssl, -force-redirect, -multisite-convert, -clone-from, -replace-content, -redirection, -forward, -info, -env
-# Arguments: -cache, -root, -root-path, -subdomain, -ignore-ssl, -wildcard, -external-db, -revoke, -ssl-crt, -ssl-key, -subfolder, -from, -to, -http-code, -regex, -manual, -overwrite, -wp-cache-plugins, -dedicated-reverse-proxy, -cache-valid, -skip-cache, -skip-cookie-cache, -query-string-cache, -query-string-never-cache, -query-string-cache-default, -reset, -test-cert, -db-role, -domain-mapping-wp-id, -delete-all, -internal-path
+# Options: -html, -php, -mysql, -wp, -parked, -proxy, -empty, -on, -off, -delete, -delete-all, -list, -cache, -ssl, -force-redirect, -multisite-convert, -clone-from, -replace-content, -redirection, -forward, -info, -env, -cache-valid, -skip-cache, -skip-cookie-cache, -query-string-cache, -query-string-never-cache, -query-string-cache-default
+# Arguments: -cache, -root, -root-path, -subdomain, -ignore-ssl, -wildcard, -external-db, -revoke, -ssl-crt, -ssl-key, -subfolder, -from, -to, -http-code, -regex, -manual, -overwrite, -wp-cache-plugins, -dedicated-reverse-proxy, -reset, -test-cert, -db-role, -domain-mapping-wp-id, -delete-all, -internal-path
 
 # shopt is necessary for this kind !(html|<toolsport>) of patterns
 shopt -s extglob
@@ -101,7 +101,7 @@ if [[ -n $subfolder && ! ( $subfolder =~ ^\/([A-Za-z0-9_\/\-]+)?[^\/]$ ) ]]; the
 	echo "${red}[ERROR] Please, enter a valid value for subfolder!${end}"
 	exit 1
 # Only these commands are supported with subfolders (Parked is not supported, for instance)
-elif [[ -n $subfolder && -z $delete && -z $cache && -z $multisite_convert && -z $clone_from && -z $replace_content && -z $wp && -z $html && -z $php && -z $mysql && -z $proxy && -z $env && -z $info ]]; then
+elif [[ -n $subfolder && -z $delete && -z $cache && -z $multisite_convert && -z $clone_from && -z $replace_content && -z $wp && -z $html && -z $php && -z $mysql && -z $proxy && -z $env && -z $info && -z $query_string_never_cache && -z $query_string_cache && -z $skip_cache && -z $skip_cookie_cache && -z $query_string_cache_default && -z $cache_valid ]]; then
 	echo "${red}[ERROR] Subfolder option not supported!${end}"
 	exit 1
 # Parked and forward are not allowed... Check comments on site_type function!
@@ -389,6 +389,12 @@ elif [[ -n $env && -f /etc/nginx/sites-available/$domain ]]; then
 
 
 # FastCGI Cache
+elif [[ ( -n $query_string_never_cache || $query_string_cache || $skip_cache || -n $skip_cookie_cache ) && -f /etc/nginx/sites-available/$domain ]]; then
+	custom_cache_add_rules
+elif [[ -n $query_string_cache_default && -f /etc/nginx/sites-available/$domain ]]; then
+	query_string_cache_default
+elif [[ -n $cache_valid && -f /etc/nginx/sites-available/$domain ]]; then
+	config_fastcgi_cache -site $cache_valid
 elif [[ -n $cache && -f /etc/nginx/sites-available/$domain ]]; then
 	wp_cache
 

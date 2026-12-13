@@ -1210,7 +1210,7 @@ wp_subfolder() {
 	sudo sed -i "/^location \/ {/c location $subfolder/ {" /etc/nginx/apps.d/$domain$subname-wpfc.conf
 	sudo sed -i "/^location ~\* /c location ~* $subfolder/\.*\\\.php\$ {" /etc/nginx/apps.d/$domain$subname-wpfc.conf
 	sudo sed -i "s#/index.php#$subfolder/index.php#" /etc/nginx/apps.d/$domain$subname-wpfc.conf
-	sudo sed -i "/^# Not remove these comments/a include apps.d/$domain$subname-wpcommon.conf;" /etc/nginx/apps.d/$domain$subname-wpfc.conf
+	sudo sed -i "/Use cached or actual file/i\include apps.d/$domain$subname-wpcommon.conf;" /etc/nginx/apps.d/$domain$subname-wpfc.conf
 	
 	sudo cp /etc/nginx/common/wpcommon.conf /etc/nginx/apps.d/$domain$subname-wpcommon.conf
 	sed -ri "s/location(.*) \/(.*) \{$/location\1 subfolder\/\2 \{/" /etc/nginx/apps.d/$domain$subname-wpcommon.conf
@@ -1560,14 +1560,23 @@ full_empty_not_allowed() {
 
 
 query_string_cache_default() {
-	if [[ $(is_wp $domain $subfolder) == "true" && -f /etc/nginx/apps.d/$domain$subname-wpcache.conf ]]; then
-		local cachefile="/etc/nginx/apps.d/$domain$subname-wpcache.conf"
-	elif [[ $(is_php $domain $subfolder) == "true" && -f /etc/nginx/apps.d/$domain$subname-phpcache.conf ]]; then
-		local cachefile="/etc/nginx/apps.d/$domain$subname-phpcache.conf"
-	elif [[ $(is_proxy $domain $subfolder) == "true" && -f /etc/nginx/apps.d/$domain$subname-proxy.conf ]]; then
-		local cachefile="/etc/nginx/apps.d/$domain$subname-proxy.conf"
+	if [[ $(is_cache $domain $subfolder) =~ ^(custom|proxy)$ ]]; then
+		if [[ $(is_wp $domain $subfolder) == "true" && -f /etc/nginx/apps.d/$domain$subname-wpcache.conf ]]; then
+			local cachefile="/etc/nginx/apps.d/$domain$subname-wpcache.conf"
+		elif [[ $(is_php $domain $subfolder) == "true" && -f /etc/nginx/apps.d/$domain$subname-phpcache.conf ]]; then
+			local cachefile="/etc/nginx/apps.d/$domain$subname-phpcache.conf"
+		elif [[ $(is_proxy $domain $subfolder) == "true" && -f /etc/nginx/apps.d/$domain$subname-proxy.conf ]]; then
+			local cachefile="/etc/nginx/apps.d/$domain$subname-proxy.conf"
+		else
+			echo "${red}[ERROR] FastCGI Custom Cache is disabled!${end}"
+			exit 1
+		fi
+	elif [[ $(is_cache $domain $subfolder) == "wp" ]]; then
+		echo "${red}[ERROR] This option (-query-string-cache-default) is only enabled for specific sites using Custom Cache!"
+		echo "${blu}${dim}The option you are looking for is only available in the Webinoly configuration file. (wpcache-query-strings)${end}"
+		exit 1
 	else
-		echo "${red}[ERROR] Custom Cache not found! ${dim}(Must be enabled at least once before you can add these custom rules)${end}"
+		echo "${red}[ERROR] FastCGI Custom Cache is disabled!${end}"
 		exit 1
 	fi
 	
@@ -1584,6 +1593,170 @@ query_string_cache_default() {
 			echo "${gre}Query-String Cache default successfully updated!${dim} (Never will be cached, except for individual rules if added)${end}"
 		else
 			echo "${gre}Query-String (Never) Cache default is already enabled!${end}"
+		fi
+	fi
+}
+
+
+custom_cache_add_rules() {	
+	if [[ $(is_cache $domain $subfolder) =~ ^(custom|proxy)$ ]]; then
+		local confile="/etc/nginx/apps.d/${domain}${subname}-site_custom_cache.conf"
+		# Don't really need this mark, but it can prevent confusions, leave it for now just not break existing implementations...
+		local mark="_$(echo $domain | sed "s/[^0-9A-Za-z]/_/g")${subname}"
+	elif [[ $(is_cache $domain $subfolder) == "wp" ]]; then
+		[[ -n $subfolder ]] && echo "${dim}[INFO] WordPress Cache does not support rules in subfolders, it will be applied to the whole domain, or use the Custom Cache instead. ${end}"
+		
+		local confile="/etc/nginx/apps.d/${domain}-site_cache.conf"
+		local confilen="apps.d/${domain}-site_cache.conf"
+		local mark=""
+	else
+		echo "${red}[ERROR] FastCGI Cache is not enabled on this site! ${end}"
+		exit 1
+	fi
+	
+	if [[ -n $list ]]; then
+		echo "${gre}"
+		
+		if [[ -f $confile ]]; then
+			[[ -n $query_string_never_cache ]] && local id="NeverCacheQueryString"
+			[[ -n $query_string_cache ]] && local id="CacheQueryString"
+			[[ -n $skip_cookie_cache ]] && local id="CacheSkipCookie"
+			[[ -n $skip_cache ]] && local id="CacheSkipURL"
+			
+			local isem=$(sudo sed -n "/# Value: /{h;d;}; H; /# $id/{x;p;}" $confile)	
+			sudo sed -n "/# Value: /{h;d;}; H; /# $id/{x;p;}" $confile | sed -n '/# Value:/p' | sed 's/# Value: /+ /g'
+		fi
+		[[ -z $isem ]] && echo "${blu}[Empty] No Cache Rules were found!"
+	
+		echo "${end}"
+	elif [[ -n $delete ]]; then
+		echo ""
+		[[ $skip_cache == "true" ]] && read -p "${blu}Cache Skip URL to delete: ${end}" skip_cache
+		[[ $skip_cookie_cache == "true" ]] && read -p "${blu}Cache Skip Cookie to delete: ${end}" skip_cookie_cache
+		[[ $query_string_cache == "true" ]] && read -p "${blu}Cache Query String to delete: ${end}" query_string_cache
+		[[ $query_string_never_cache == "true" ]] && read -p "${blu}Never Cache this Query String to delete: ${end}" query_string_never_cache
+		if [[ -z $query_string_cache && -z $query_string_never_cache && -z $skip_cache && -z $skip_cookie_cache ]]; then
+			echo "${red}[ERROR] Please, enter a valid value!${end}"
+			exit 1
+		fi
+		
+		if [[ -f $confile ]]; then
+			[[ -n $query_string_never_cache ]] && local value=$query_string_never_cache
+			[[ -n $query_string_cache ]] && local value=$query_string_cache
+			[[ -n $skip_cookie_cache ]] && local value=$skip_cookie_cache
+			[[ -n $skip_cache ]] && local value=$skip_cache
+			
+			sudo sed -Ei "/^# Value: $(escaped_string $value)( .*)?$/,/^# CacheRuleEnd/{/.*/d}" $confile
+			
+			# Better because also check for files containing only empty-spaces!
+			if [[ -f $confile && ( ! -s $confile || -z $(cat -v $confile | grep -m 1 '[^[:space:]]')) ]]; then
+				sudo rm $confile
+				[[ $(is_cache $domain $subfolder) == "wp" ]] && sudo sed -i "\|include ${confilen};|d" /etc/nginx/sites-available/$domain
+			fi
+		fi
+		echo "${gre}Cache rule successfully removed!${end}"
+	else
+		echo ""
+		[[ $skip_cache == "true" ]] && read -p "${blu}Cache Skip URL: ${end}" skip_cache
+		[[ $skip_cookie_cache == "true" ]] && read -p "${blu}Cache Skip Cookie: ${end}" skip_cookie_cache
+		[[ $query_string_cache == "true" ]] && read -p "${blu}Cache Query String: ${end}" query_string_cache
+		[[ $query_string_never_cache == "true" ]] && read -p "${blu}Never Cache this Query String: ${end}" query_string_never_cache
+		echo ""
+		
+		if [[ -z $query_string_cache && -z $query_string_never_cache && -z $skip_cache && -z $skip_cookie_cache ]]; then
+			echo "${red}[ERROR] Please, enter a valid value!${end}"
+			exit 1
+		elif [[ -n $regex && ( -n $query_string_cache || -n $query_string_never_cache ) ]]; then
+			echo "${red}[ERROR] Regex not allowed for Query-String custom rules!${end}"
+			exit 1
+		elif [[ $skip_cache == "/" && -z $regex ]]; then
+			echo "${red}[ERROR] Root folder not allowed, use regex or disable site cache!${end}"
+			exit 1
+		elif [[ -n $regex ]] && ! [[ $regex =~ ^(sensitive|insensitive)$ ]]; then
+			echo "${red}[ERROR] Invalid regex value!${end}"
+			exit 1
+		elif [[ -z $regex &&  -n $skip_cache && $(is_url_path $skip_cache) != "true" ]]; then
+			echo "${red}[ERROR] Invalid URL!${end}"
+			exit 1
+		elif [[ -z $regex && -n $skip_cookie_cache ]] && ! [[ $skip_cookie_cache =~ ^([\]A-Za-z0-9_\/\.:\!\*\'\[\(\)\;@\&\=\+\$\,\?#\~\%\-]+)?$ ]]; then
+			echo "${red}[ERROR] Invalid Cookie String!${end}"
+			exit 1
+		elif [[ -z $regex && -n $query_string_cache ]] && ! [[ $query_string_cache =~ ^([\]A-Za-z0-9_\/\.:\!\*\'\[\(\)\;@\&\=\+\$\,\?#\~\%\-]+)?$ ]]; then
+			echo "${red}[ERROR] Invalid Query String!${end}"
+			exit 1
+		elif [[ -z $regex && -n $query_string_never_cache ]] && ! [[ $query_string_never_cache =~ ^([\]A-Za-z0-9_\/\.:\!\*\'\[\(\)\;@\&\=\+\$\,\?#\~\%\-]+)?$ ]]; then
+			echo "${red}[ERROR] Invalid Query String!${end}"
+			exit 1
+		fi
+		
+		[[ -n $query_string_never_cache ]] && local value=$query_string_never_cache
+		[[ -n $query_string_cache ]] && local value=$query_string_cache
+		[[ -n $skip_cookie_cache ]] && local value=$skip_cookie_cache
+		[[ -n $skip_cache ]] && local value=$skip_cache
+		
+		[[ -f $confile ]] && local exist=$( grep -E "^# Value: $(escaped_string $value)( .*)?$" $confile )
+		
+		if [[ -z $exist ]]; then
+			if [[ ! -f $confile ]]; then
+				sudo touch $confile
+				sudo chmod 644 $confile
+				sudo chown -R root:root $confile
+			fi
+		
+			if [[ $regex == "sensitive" ]]; then
+				sign="~"
+				code="$value (Regex)"
+			elif [[ $regex == "insensitive" ]]; then
+				sign="~*"
+				code="$value (Regex)"
+			else
+				sign="="
+				code="$value"
+			fi
+			
+			if [[ -n $query_string_never_cache ]]; then
+				echo "# Value: $code
+# NeverCacheQueryString
+if (\$arg_${value}) {
+	set \$skip_cache${mark} 1;
+}
+# CacheRuleEnd" >> $confile
+			elif [[ -n $skip_cookie_cache ]]; then
+				echo "# Value: $code
+# CacheSkipCookie
+if (\$http_cookie $sign $value) {
+	set \$skip_cache${mark} 1;
+}
+# CacheRuleEnd" >> $confile
+			elif [[ -n $query_string_cache ]]; then
+				# Sed can not write when file is empty
+				[[ ! -s $confile ]] && echo ' ' >> $confile
+				sudo sed -i "1i # Value: $code\n# CacheQueryString\nif (\$arg_${value}) {\n	set \$skip_cache${mark} 0;\n}\n# CacheRuleEnd" $confile
+			elif [[ -n $skip_cache ]]; then
+				[[ ! -s $confile ]] && echo ' ' >> $confile
+				sudo sed -i "1i # Value: $code\n# CacheSkipURL\nif (\$request_uri $sign $value) {\n	set \$skip_cache${mark} 1;\n}\n# CacheRuleEnd" $confile
+			fi
+			
+			# Include further new rules in WP mode
+			if [[ $(is_cache $domain $subfolder) == "wp" && -z $( grep -F " ${confilen};" /etc/nginx/sites-available/$domain ) ]]; then
+				sed -i "\|wpfc.conf;|a\	include ${confilen};" /etc/nginx/sites-available/$domain
+			fi
+			
+			# Last verification
+			if ! sudo nginx -t > /dev/null 2>&1; then
+				[[ -n $subfolder ]] && local param="-subfolder=$subfolder"		
+				[[ -n $query_string_never_cache ]] && sudo site $domain -query-string-never-cache=$query_string_never_cache -delete $param > /dev/null 2>&1
+				[[ -n $query_string_cache ]] && sudo site $domain -query-string-cache=$query_string_cache -delete $param > /dev/null 2>&1
+				[[ -n $skip_cookie_cache ]] && sudo site $domain -skip-cookie-cache=$skip_cookie_cache -delete $param > /dev/null 2>&1
+				[[ -n $skip_cache ]] && sudo site $domain -skip-cache=$skip_cache -delete $param > /dev/null 2>&1
+				
+				echo "${red}[ERROR] Seems like you are using some invalid Nginx values or characters!${end}"
+				exit 1
+			fi
+			
+			echo "${gre}Cache rule successfully added!${end}"
+		else
+			echo "${gre}Cache rule already exists!${end}"
 		fi
 	fi
 }
@@ -1634,22 +1807,38 @@ wp_cache() {
 			[[ -n $reset && -z $subfolder ]] && site $domain -cache=custom -reset
 		elif [[ -n $subfolder && $(is_cache $domain $subfolder) == "wp" ]]; then
 			sudo sed -i "/apps.d\/$domain$subname-wpfc.conf;/c \	include apps.d/$domain$subname-php.conf;" /etc/nginx/sites-available/$domain
+			[[ $(any_cache_whole_domain $domain) != "wp" ]] && sudo sed -i "\| apps.d/${domain}-site_cache.conf;|d" /etc/nginx/sites-available/$domain
+			
+			if [[ -n $reset ]]; then
+				rm -rf /etc/nginx/apps.d/${domain}-site_cache.conf
+				echo "${gre}${dim}FastCGI Cache additional rules removed!${end}"
+			fi
+			
 			echo "${gre}FastCGI Cache in${blu} $domain$subfolder ${gre}has been disabled!${end}"
 		elif [[ $(is_cache $domain) == "wp" ]]; then
 			sudo sed -i '/common\/wpfc.conf/c \	include common/php.conf;' /etc/nginx/sites-available/$domain
+			[[ $(any_cache_whole_domain $domain) != "wp" ]] && sudo sed -i "\| apps.d/${domain}-site_cache.conf;|d" /etc/nginx/sites-available/$domain
+			
+			if [[ -n $reset ]]; then
+				rm -rf /etc/nginx/apps.d/${domain}-site_cache.conf
+				echo "${gre}${dim}FastCGI Cache additional rules removed!${end}"
+			fi
+			
 			echo "${gre}FastCGI Cache in${blu} $domain ${gre}has been disabled!${end}"
 		else
 			echo "${gre}Nginx Cache is already disabled on your site${blu} $domain${end}"
-			
-			# Needed to support the reset option even when already off
-			[[ -n $reset && -n $subfolder ]] && site $domain -cache=custom -reset -subfolder=$subfolder
-			[[ -n $reset && -z $subfolder ]] && site $domain -cache=custom -reset
 		fi	
 	elif [[ $cache == "on" ]]; then
 		api-events_update si8
 		if [[ $(is_wp $domain $subfolder) == "true" && $(is_cache $domain $subfolder) == "false" ]]; then
 			[[ -z $subfolder ]] && sudo sed -i '/ common\/php[x]*\.conf/c \	include common/wpfc.conf;' /etc/nginx/sites-available/$domain
 			[[ -n $subfolder ]] && sudo sed -i "/ apps.d\/$domain$subname-php.conf;/c \	include apps.d/$domain$subname-wpfc.conf;" /etc/nginx/sites-available/$domain
+			
+			# Additional rules for Preconfigured WP Cache
+			if [[ -f /etc/nginx/apps.d/${domain}-site_cache.conf && -z $(sed -n -e '/WebinolyNginxServerStart/,$p' /etc/nginx/sites-available/$domain | grep -F " apps.d/${domain}-site_cache.conf;") ]]; then
+				sed -i "\|# WebinolyCustom$|a\	include apps.d/${domain}-site_cache.conf;" /etc/nginx/sites-available/$domain
+			fi
+			
 			if [[ $(is_parked $domain) == "false" && ( ! -d /var/www/$domain/htdocs$subfolder/wp-content/plugins/nginx-helper || ! -d /var/www/$domain/htdocs$subfolder/wp-content/plugins/redis-cache ) ]]; then
 				if [[ -z $wp_cache_plugins ]]; then
 					echo "${blu}${dim}"
@@ -1710,12 +1899,6 @@ wp_cache() {
 				echo "${gre}Custom Nginx Cache configuration not found! ${end}"
 			fi
 			[[ -f /etc/nginx/conf.d/webinoly.conf && ( ! -s /etc/nginx/conf.d/webinoly.conf || -z $(cat -v /etc/nginx/conf.d/webinoly.conf | grep -m 1 '[^[:space:]]')) ]] && sudo rm /etc/nginx/conf.d/webinoly.conf
-		elif [[ -n $query_string_never_cache || $query_string_cache || $skip_cache || -n $skip_cookie_cache ]]; then
-			custom_cache_global -site
-		elif [[ -n $query_string_cache_default ]]; then
-			query_string_cache_default
-		elif [[ -n $cache_valid ]]; then
-			config_fastcgi_cache -site $cache_valid
 		elif [[ $(is_cache $domain $subfolder) == "false" && $(is_proxy $domain $subfolder) == "true" && -n $(grep -F "# WebinolyProxyCacheStart" /etc/nginx/apps.d/$domain$subname-proxy.conf) ]]; then
 			sudo sed -i "/proxy_cache .*;/c \	proxy_cache $(echo $domain | sed "s/[^0-9A-Za-z]/_/g")${subname};" /etc/nginx/apps.d/$domain$subname-proxy.conf
 			echo "${gre}Custom Proxy Cache in${blu} $domain$subfolder ${gre}has been successfully enabled! ${end}"
@@ -1727,11 +1910,13 @@ wp_cache() {
 			fi
 				
 			# Cache Size for custom cache will be half of the global value by default
-			local cachesize=$(($(grep -F "fastcgi_cache_path " /etc/nginx/conf.d/fastcgi.conf | grep -Eo "max_size=.*m" | cut -d "=" -f 2 -s | grep -Eo "[0-9]+")/2))
-			[[ -n $cachesize && $cachesize =~ ^[0-9]+$ && $cachesize -gt 0 ]] || local cachesize=90
+			local cachesize=$(($(grep -F "fastcgi_cache_path " /etc/nginx/conf.d/fastcgi.conf | grep -Eo "max_size=.*m" | cut -d "=" -f 2 -s | grep -Eo "[0-9]+")))
+			local cachezonesize=$(($(grep -F "fastcgi_cache_path " /etc/nginx/conf.d/fastcgi.conf | grep -Eo "keys_zone=WORDPRESS:.*m" | cut -d "=" -f 2 -s | grep -Eo "[0-9]+")))
+			[[ -n $cachesize && $cachesize =~ ^[0-9]+$ && $cachesize -gt 0 ]] || local cachesize=50
+			[[ -n $cachezonesize && $cachezonesize =~ ^[0-9]+$ && $cachezonesize -gt 0 ]] || local cachezonesize=10
 				
 			local dom=$(echo $domain | sed "s/[^0-9A-Za-z]/_/g")
-			echo "proxy_cache_path /run/nginx-cache/${dom}${subname} levels=1:2 keys_zone=${dom}${subname}:50m max_size=${cachesize}m inactive=7d;" >> /etc/nginx/conf.d/webinoly.conf
+			echo "proxy_cache_path /run/nginx-cache/${dom}${subname} levels=1:2 keys_zone=${dom}${subname}:${cachezonesize}m max_size=${cachesize}m inactive=7d;" >> /etc/nginx/conf.d/webinoly.conf
 			
 			sudo sed -i '/proxy_http_version /r /opt/webinoly/templates/template-site-proxycache' /etc/nginx/apps.d/$domain$subname-proxy.conf
 			sudo sed -i "/proxy_cache STATIC;/c \	proxy_cache ${dom}${subname};" /etc/nginx/apps.d/$domain$subname-proxy.conf
@@ -1757,10 +1942,12 @@ wp_cache() {
 				
 				# Cache Size for custom cache will be half of the global value by default
 				local cachesize=$(($(grep -F "fastcgi_cache_path " /etc/nginx/conf.d/fastcgi.conf | grep -Eo "max_size=.*m" | cut -d "=" -f 2 -s | grep -Eo "[0-9]+")/2))
+				local cachezonesize=$(($(grep -F "fastcgi_cache_path " /etc/nginx/conf.d/fastcgi.conf | grep -Eo "keys_zone=WORDPRESS:.*m" | cut -d "=" -f 2 -s | grep -Eo "[0-9]+")))
 				[[ -n $cachesize && $cachesize =~ ^[0-9]+$ && $cachesize -gt 0 ]] || local cachesize=90
+				[[ -n $cachezonesize && $cachezonesize =~ ^[0-9]+$ && $cachezonesize -gt 0 ]] || local cachezonesize=10
 				
 				local dom=$(echo $domain | sed "s/[^0-9A-Za-z]/_/g")
-				echo "fastcgi_cache_path /run/nginx-cache/${dom}${subname} levels=1:2 keys_zone=${dom}${subname}:50m max_size=${cachesize}m inactive=7d;" >> /etc/nginx/conf.d/webinoly.conf
+				echo "fastcgi_cache_path /run/nginx-cache/${dom}${subname} levels=1:2 keys_zone=${dom}${subname}:${cachezonesize}m max_size=${cachesize}m inactive=7d;" >> /etc/nginx/conf.d/webinoly.conf
 				
 				echo -e "# Webinoly Custom FastCGI Cache File \n" >> /etc/nginx/apps.d/$domain$subname-${fn}.conf
 				
@@ -1774,10 +1961,13 @@ wp_cache() {
 				sudo sed -i "/fastcgi_pass php;/a	fastcgi_cache WORDPRESS;" /etc/nginx/apps.d/$domain$subname-${fn}.conf
 				sudo sed -i "/fastcgi_pass php;/a	fastcgi_no_cache \$skip_cache;" /etc/nginx/apps.d/$domain$subname-${fn}.conf
 				sudo sed -i "/fastcgi_pass php;/a	fastcgi_cache_bypass \$skip_cache;" /etc/nginx/apps.d/$domain$subname-${fn}.conf
+				
 				sudo sed -i '/fastcgi_cache WORDPRESS;/r /etc/nginx/conf.d/fastcgi.conf' /etc/nginx/apps.d/$domain$subname-${fn}.conf
 				sudo sed -i '/This configuration file is only for internal use/,/fastcgi_cache_path /{/.*/d}' /etc/nginx/apps.d/$domain$subname-${fn}.conf
 				sudo sed -i "/fastcgi_cache WORDPRESS;/c \	fastcgi_cache ${dom}${subname};" /etc/nginx/apps.d/$domain$subname-${fn}.conf
 				sudo sed -i "s/ \$skip_cache/ \$skip_cache_${dom}${subname}/g" /etc/nginx/apps.d/$domain$subname-${fn}.conf
+				sudo sed -i '/fastcgi_cache_key /d' /etc/nginx/apps.d/$domain$subname-${fn}.conf
+				sudo sed -i '/^map /d' /etc/nginx/apps.d/$domain$subname-${fn}.conf
 				sudo sed -i '/^fastcgi_/s/^/	/' /etc/nginx/apps.d/$domain$subname-${fn}.conf
 				
 				sudo sed -i "/^# Webinoly Custom FastCGI Cache File /a include apps.d/${domain}${subname}*site_custom_cache.conf;" /etc/nginx/apps.d/$domain$subname-${fn}.conf

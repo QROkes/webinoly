@@ -1134,6 +1134,16 @@ is_cache() {
 }
 
 
+any_cache_whole_domain() {
+	# $1 = domain
+	if [[ -f /etc/nginx/sites-available/$1 && -n $(sed -n -e '/WebinolyNginxServerStart/,$p' /etc/nginx/sites-available/$1 | grep -F "wpfc.conf;") ]]; then
+		echo "wp"
+	else
+		echo "false"
+	fi
+}
+
+
 is_wp_multisite() {
 	if [[ $(is_wp $1 $2) == "true" ]]; then
 		wp_conf_retrieve $1 false false $2 # 3th parameter should always be 'false' to prevent an infinite loop!
@@ -1713,7 +1723,7 @@ check_var() {
 	# FastCGI Cache: Exclude URL
 	elif [[ $1 == "wpcache-exclude-url" ]]; then
 		if [[ -z $(conf_read wpcache-exclude-url) ]]; then
-			local out="/wp-admin/|/xmlrpc.php|wp-.*.php|index.php|.*sitemap.*\.xml|/feed/|/account/|/add_to_cart/|/cart/|/my-account/|/checkout/|/logout/"
+			local out="/wp-admin/|/xmlrpc.php|wp-.*.php|index.php|.*sitemap.*\.xml|/feed/|/random/|/account/|/add_to_cart/|/cart/|/my-account/|/checkout/|/logout/"
 		else
 			local out=$(conf_read wpcache-exclude-url)
 		fi
@@ -1776,7 +1786,7 @@ config_fastcgi_cache() {
 	#Example: config_fastcgi_cache -site [1h,1d,1m]
 	
 	local pref="fastcgi"
-	if [[ $1 == "-site" && -f /etc/nginx/sites-available/$domain ]]; then
+	if [[ $1 == "-site" && -f /etc/nginx/sites-available/$domain && $(is_cache $domain $subfolder) =~ ^(custom|proxy)$ ]]; then
 		if [[ $(is_wp $domain $subfolder) == "true" && -f /etc/nginx/apps.d/$domain$subname-wpcache.conf ]]; then
 			local timefile="/etc/nginx/apps.d/$domain$subname-wpcache.conf"
 		elif [[ $(is_php $domain $subfolder) == "true" && -f /etc/nginx/apps.d/$domain$subname-phpcache.conf ]]; then
@@ -1794,9 +1804,21 @@ config_fastcgi_cache() {
 			exit 1
 		fi
 		
+		if [[ $cache_valid == true ]]; then
+			echo "${blu}"
+			echo "FastCGI Custom Configuration: ${dim}${domain}${subfolder}${end}"
+		fi
+		
 		local mainfile="/etc/nginx/conf.d/webinoly.conf"
 		local cache_valid=$2
+	elif [[ $1 == "-site" ]]; then
+		echo "${red}[ERROR] Custom Cache is disabled on this site! ${dim}(For global settings use: sudo webinoly -cache-valid)${end}"
+		exit 1
 	else
+		if [[ $cache_valid == true ]]; then
+			echo "${blu}"
+			echo "Global FastCGI Configuration...${end}"
+		fi
 		local timefile="/etc/nginx/conf.d/fastcgi.conf"
 		local mainfile="/etc/nginx/conf.d/fastcgi.conf"
 	fi
@@ -1871,7 +1893,7 @@ config_fastcgi_cache() {
 			
 			sudo sed -i "/${pref}_cache_valid 200/c ${pref}_cache_valid 200 ${hit};" $timefile
 			sudo sed -i "/${pref}_cache_valid 301 302 /c ${pref}_cache_valid 301 302 303 307 308 404 410 451 ${oth};" $timefile
-			sudo sed -i "/^${pref}_/s/^/	/" $timefile
+			[[ $1 == "-site" ]] && sudo sed -i "/^${pref}_/s/^/	/" $timefile
 		fi
 		
 		[[ $1 == "-site" ]] || conf_write fastcgi-conf ${hit},${ina},${oth}
@@ -1879,171 +1901,6 @@ config_fastcgi_cache() {
 	else
 		echo "${red}[ERROR] Invalid values!${end}"
 		exit 1
-	fi
-}
-
-
-custom_cache_global() {
-	# This function is used alone by webinoly command.
-	# For a particular site you can use it as follows:
-	# Example: custom_cache_global -site
-	
-	if [[ $1 == "-site" && -f /etc/nginx/sites-available/$domain ]]; then
-		if [[ ( $(is_wp $domain $subfolder) == "true" && -f /etc/nginx/apps.d/$domain$subname-wpcache.conf ) || ( $(is_php $domain $subfolder) == "true" && -f /etc/nginx/apps.d/$domain$subname-phpcache.conf ) || ( $(is_proxy $domain $subfolder) == "true" && -f /etc/nginx/apps.d/$domain$subname-proxy.conf ) ]]; then
-			local confile="/etc/nginx/apps.d/${domain}${subname}-site_custom_cache.conf"
-			local mark="_$(echo $domain | sed "s/[^0-9A-Za-z]/_/g")${subname}"
-		else
-			echo "${red}[ERROR] Custom Cache not found! ${dim}(Must be enabled at least once before you can add these custom rules)${end}"
-			exit 1
-		fi
-	else
-		local confile="/etc/nginx/apps.d/global_custom_cache.conf"
-	fi	
-	
-	if [[ -n $list ]]; then
-		echo "${gre}"
-		
-		if [[ -f $confile ]]; then
-			[[ -n $query_string_never_cache ]] && local id="NeverCacheQueryString"
-			[[ -n $query_string_cache ]] && local id="CacheQueryString"
-			[[ -n $skip_cookie_cache ]] && local id="CacheSkipCookie"
-			[[ -n $skip_cache ]] && local id="CacheSkipURL"
-			
-			local isem=$(sudo sed -n "/# Value: /{h;d;}; H; /# $id/{x;p;}" $confile)	
-			sudo sed -n "/# Value: /{h;d;}; H; /# $id/{x;p;}" $confile | sed -n '/# Value:/p' | sed 's/# Value: /+ /g'
-		fi
-		[[ -z $isem ]] && echo "${blu}[Empty] No Cache Rules were found!"
-	
-		echo "${end}"
-	elif [[ -n $delete ]]; then
-		echo ""
-		[[ $skip_cache == "true" ]] && read -p "${blu}Cache Skip URL to delete: ${end}" skip_cache
-		[[ $skip_cookie_cache == "true" ]] && read -p "${blu}Cache Skip Cookie to delete: ${end}" skip_cookie_cache
-		[[ $query_string_cache == "true" ]] && read -p "${blu}Cache Query String to delete: ${end}" query_string_cache
-		[[ $query_string_never_cache == "true" ]] && read -p "${blu}Never Cache this Query String to delete: ${end}" query_string_never_cache
-		if [[ -z $query_string_cache && -z $query_string_never_cache && -z $skip_cache && -z $skip_cookie_cache ]]; then
-			echo "${red}[ERROR] Please, enter a valid value!${end}"
-			exit 1
-		fi
-		
-		if [[ -f $confile ]]; then
-			[[ -n $query_string_never_cache ]] && local value=$query_string_never_cache
-			[[ -n $query_string_cache ]] && local value=$query_string_cache
-			[[ -n $skip_cookie_cache ]] && local value=$skip_cookie_cache
-			[[ -n $skip_cache ]] && local value=$skip_cache
-			
-			sudo sed -Ei "/^# Value: $(escaped_string $value)( .*)?$/,/^# CacheRuleEnd/{/.*/d}" $confile
-			[[ -f $confile && ( ! -s $confile || -z $(cat -v $confile | grep -m 1 '[^[:space:]]')) ]] && sudo rm $confile # Better because also check for files containing only empty-spaces!
-		fi
-		echo "${gre}Cache rule successfully removed!${end}"
-	else
-		echo ""
-		[[ $skip_cache == "true" ]] && read -p "${blu}Cache Skip URL: ${end}" skip_cache
-		[[ $skip_cookie_cache == "true" ]] && read -p "${blu}Cache Skip Cookie: ${end}" skip_cookie_cache
-		[[ $query_string_cache == "true" ]] && read -p "${blu}Cache Query String: ${end}" query_string_cache
-		[[ $query_string_never_cache == "true" ]] && read -p "${blu}Never Cache this Query String: ${end}" query_string_never_cache
-		echo ""
-		
-		if [[ -z $query_string_cache && -z $query_string_never_cache && -z $skip_cache && -z $skip_cookie_cache ]]; then
-			echo "${red}[ERROR] Please, enter a valid value!${end}"
-			exit 1
-		elif [[ -n $regex && ( -n $query_string_cache || -n $query_string_never_cache ) ]]; then
-			echo "${red}[ERROR] Regex not allowed for Query-String custom rules!${end}"
-			exit 1
-		elif [[ $skip_cache == "/" && -z $regex ]]; then
-			echo "${red}[ERROR] Root folder not allowed, use regex or disable site cache!${end}"
-			exit 1
-		elif [[ -n $regex ]] && ! [[ $regex =~ ^(sensitive|insensitive)$ ]]; then
-			echo "${red}[ERROR] Invalid regex value!${end}"
-			exit 1
-		elif [[ -z $regex &&  -n $skip_cache && $(is_url_path $skip_cache) != "true" ]]; then
-			echo "${red}[ERROR] Invalid URL!${end}"
-			exit 1
-		elif [[ -z $regex && -n $skip_cookie_cache ]] && ! [[ $skip_cookie_cache =~ ^([\]A-Za-z0-9_\/\.:\!\*\'\[\(\)\;@\&\=\+\$\,\?#\~\%\-]+)?$ ]]; then
-			echo "${red}[ERROR] Invalid Cookie String!${end}"
-			exit 1
-		elif [[ -z $regex && -n $query_string_cache ]] && ! [[ $query_string_cache =~ ^([\]A-Za-z0-9_\/\.:\!\*\'\[\(\)\;@\&\=\+\$\,\?#\~\%\-]+)?$ ]]; then
-			echo "${red}[ERROR] Invalid Query String!${end}"
-			exit 1
-		elif [[ -z $regex && -n $query_string_never_cache ]] && ! [[ $query_string_never_cache =~ ^([\]A-Za-z0-9_\/\.:\!\*\'\[\(\)\;@\&\=\+\$\,\?#\~\%\-]+)?$ ]]; then
-			echo "${red}[ERROR] Invalid Query String!${end}"
-			exit 1
-		fi
-		
-		if [[ ! -f $confile ]]; then
-			sudo touch $confile
-			sudo chmod 644 $confile
-			sudo chown -R root:root $confile
-		fi
-		
-		[[ -n $query_string_never_cache ]] && local value=$query_string_never_cache
-		[[ -n $query_string_cache ]] && local value=$query_string_cache
-		[[ -n $skip_cookie_cache ]] && local value=$skip_cookie_cache
-		[[ -n $skip_cache ]] && local value=$skip_cache
-		
-		local exist=$( grep -E "^# Value: $(escaped_string $value)( .*)?$" $confile )
-		
-		if [[ -z $exist ]]; then
-			if [[ $regex == "sensitive" ]]; then
-				sign="~"
-				code="$value (Regex)"
-			elif [[ $regex == "insensitive" ]]; then
-				sign="~*"
-				code="$value (Regex)"
-			else
-				sign="="
-				code="$value"
-			fi
-			
-			if [[ -n $query_string_never_cache ]]; then
-				echo "# Value: $code
-# NeverCacheQueryString
-if (\$arg_${value}) {
-	set \$skip_cache${mark} 1;
-}
-# CacheRuleEnd" >> $confile
-			elif [[ -n $skip_cookie_cache ]]; then
-				echo "# Value: $code
-# CacheSkipCookie
-if (\$http_cookie $sign $value) {
-	set \$skip_cache${mark} 1;
-}
-# CacheRuleEnd" >> $confile
-			elif [[ -n $query_string_cache ]]; then
-				# Sed can not write when file is empty
-				[[ ! -s $confile ]] && echo ' ' >> $confile
-				sudo sed -i "1i # Value: $code\n# CacheQueryString\nif (\$arg_${value}) {\n	set \$skip_cache${mark} 0;\n}\n# CacheRuleEnd" $confile
-			elif [[ -n $skip_cache ]]; then
-				[[ ! -s $confile ]] && echo ' ' >> $confile
-				sudo sed -i "1i # Value: $code\n# CacheSkipURL\nif (\$request_uri $sign $value) {\n	set \$skip_cache${mark} 1;\n}\n# CacheRuleEnd" $confile
-			fi
-			
-			# Last verification
-			if ! sudo nginx -t > /dev/null 2>&1; then
-				if [[ $1 == "-site" && -n $subfolder ]]; then
-					[[ -n $query_string_never_cache ]] && sudo site $domain -subfolder=$subfolder -cache=custom -query-string-never-cache=$query_string_never_cache -delete > /dev/null 2>&1
-					[[ -n $query_string_cache ]] && sudo site $domain -subfolder=$subfolder -cache=custom -query-string-cache=$query_string_cache -delete > /dev/null 2>&1
-					[[ -n $skip_cookie_cache ]] && sudo site $domain -subfolder=$subfolder -cache=custom -skip-cookie-cache=$skip_cookie_cache -delete > /dev/null 2>&1
-					[[ -n $skip_cache ]] && sudo site $domain -subfolder=$subfolder -cache=custom -skip-cache=$skip_cache -delete > /dev/null 2>&1
-				elif [[ $1 == "-site" ]]; then
-					[[ -n $query_string_never_cache ]] && sudo site $domain -cache=custom -query-string-never-cache=$query_string_never_cache -delete > /dev/null 2>&1
-					[[ -n $query_string_cache ]] && sudo site $domain -cache=custom -query-string-cache=$query_string_cache -delete > /dev/null 2>&1
-					[[ -n $skip_cookie_cache ]] && sudo site $domain -cache=custom -skip-cookie-cache=$skip_cookie_cache -delete > /dev/null 2>&1
-					[[ -n $skip_cache ]] && sudo site $domain -cache=custom -skip-cache=$skip_cache -delete > /dev/null 2>&1
-				else
-					[[ -n $query_string_never_cache ]] && sudo webinoly -query-string-never-cache=$query_string_never_cache -delete > /dev/null 2>&1
-					[[ -n $query_string_cache ]] && sudo webinoly -query-string-cache=$query_string_cache -delete > /dev/null 2>&1
-					[[ -n $skip_cookie_cache ]] && sudo webinoly -skip-cookie-cache=$skip_cookie_cache -delete > /dev/null 2>&1
-					[[ -n $skip_cache ]] && sudo webinoly -skip-cache=$skip_cache -delete > /dev/null 2>&1
-				fi
-				echo "${red}[ERROR] Seems like you are using some invalid Nginx values or characters!${end}"
-				exit 1
-			fi
-			
-			echo "${gre}Cache rule successfully added!${end}"
-		else
-			echo "${gre}Cache rule already exists!${end}"
-		fi
 	fi
 }
 

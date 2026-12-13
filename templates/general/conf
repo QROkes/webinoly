@@ -187,6 +187,7 @@
 
 
 # Rate Limiting
+# Values: <cookie_name>|<cookie_name>|<cookie_name>... (Whitelisted Cookie list)
 # Values: <ip>,<ip>,<ip>... (Whitelisted IP's)
 # Values: numeric int (concurrent connections per IP)
 # Values: <requests><per minute/second><burst>
@@ -201,6 +202,7 @@
 #ratelimit-conn:20
 #ratelimit:30m60
 #ratelimit-php:10m20
+#ratelimit-custom:2m4
 
 
 # Block/Deny files and extensions
@@ -234,6 +236,7 @@
 # Note: https://webinoly.com/documentation/webinolys/#cache
 # Same as: sudo webinoly -cache-valid
 ###########################
+#fastcgi-ignore-querystring:false
 #fastcgi-conf:30d,7d,1m
 
 
@@ -247,7 +250,7 @@
 # Note: Use the 'off' value to disable any of these features.
 ###########################
 #wpcache-query-strings:never
-#wpcache-exclude-url:/wp-admin/|/xmlrpc.php|wp-.*.php|index.php|.*sitemap.*\.xml|/feed/|/account/|/add_to_cart/|/cart/|/my-account/|/checkout/|/logout/
+#wpcache-exclude-url:/wp-admin/|/xmlrpc.php|wp-.*.php|index.php|.*sitemap.*\.xml|/feed/|/random/|/account/|/add_to_cart/|/cart/|/my-account/|/checkout/|/logout/
 #wpcache-exclude-cookie:comment_author|wordpress_[a-f0-9]+|wp-postpass|wordpress_no_cache|wordpress_logged_in|[a-z0-9]+_items_in_cart|[a-z0-9]+_cart_hash
 
 
