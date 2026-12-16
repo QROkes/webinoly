@@ -1487,6 +1487,8 @@ reverse_proxy() {
 	if [[ -n $dedicated_reverse_proxy || $(is_dedicated_proxy_domain $domain) == "true" ]]; then
 		sudo sed -i '/CacheStaticFiles/,/BasicLocEnd/{/.*/d}' /etc/nginx/apps.d/$domain$subname-proxy.conf
 		echo "${blu}${bol}This site is set as Dedicated Reverse Proxy!${end}"
+	else
+		sudo sed -i "s&<browser-cache-extensions>&$(check_var browser-cache-extensions)&" /etc/nginx/apps.d/$domain$subname-proxy.conf
 	fi
 	
 	if [[ -n $subfolder ]]; then
@@ -1511,6 +1513,9 @@ reverse_proxy() {
 
 		# Upstream server needs port, if empty, default is 80, so we need to fix it in case of https.
 		[[ -z $url_port && $url_type =~ ^(https|https\+ip)$ ]] && local fixport=":443"
+		
+		# Don't use keepalive for Unix sockets, only for TCP/HTTP backends.
+		[[ $url_type =~ ^(unix|http\+unix|https\+unix)$ ]] && local keepalive="#keepalive 2;" || local keepalive="keepalive 2;"
 
 		local upsvr="$(echo "${proxydata}${fixport}" | sed "s#${url_scheme}://##g")"
 		
@@ -1523,16 +1528,29 @@ reverse_proxy() {
 	# We recommend setting the 'keepalive' parameter to twice the number of servers listed in the upstream block.
 	# A keepalive should be set when connecting via http/1.1 (default) or http/2. Don't use keepalive for Unix sockets, only for TCP/HTTP backends.
 	# Note also that when you specify a load-balancing algorithm in the upstream block – with the hash, ip_hash, least_conn, least_time, or random directive – the directive must appear above the keepalive directive.
-	keepalive 2;
+	${keepalive}
 } #End" >> /etc/nginx/conf.d/upstream_proxy.conf
 	fi
 	
 	echo "${blu}${dim}Configuration: /etc/nginx/apps.d/$domain$subname-proxy.conf ${end}"
 	[[ $(is_ssl $domain) != "true" ]] && sudo sed -i '/CacheStaticFiles/,/expires max;/{/headers-https.conf;/d}' /etc/nginx/apps.d/$domain$subname-proxy.conf
 	
+	# Unix Sockets
+	# Local Loopback - localhost y ::1
+	# Local Loopback - 127.0.0.0/8 (127(\.[0-9]+){3})
+	# Private Net (Class A) - 10.0.0.0/8 (10(\.[0-9]+){3})
+	# Private Net (Class B) - 172.16.0.0/12 (172\.(1[6-9]|2[0-9]|3[0-1])(\.[0-9]+){2})
+	# Private Net (Class C) - 192.168.0.0/16 (192\.168(\.[0-9]+){2})
+	# APIPA / IPv6 link-local - 169.254.0.0/16 (169\.254(\.[0-9]+){2})
+	# IPv6 private ULA - fc00::/7 (fc..: / fd..:) y link-local fe80::/10 (fe80:–febf:).
+	if [[ $url_type =~ ^(unix|http\+unix|https\+unix)$ || $url_host =~ ^(localhost|127(\.[0-9]+){3}|10(\.[0-9]+){3}|172\.(1[6-9]|2[0-9]|3[0-1])(\.[0-9]+){2}|192\.168(\.[0-9]+){2}|169\.254(\.[0-9]+){2}|::1|[fF][cCdD][0-9a-fA-F]{2}:[0-9a-fA-F:]+|[fF][eE][89aAbB][0-9a-fA-F]:[0-9a-fA-F:]+)$ ]]; then
+		# Pass Real-Info when internal backends...
+		sed -i 's/#proxy_set_header X-/proxy_set_header X-/' /etc/nginx/apps.d/$domain$subname-proxy.conf
+		sed -i 's/#proxy_set_header Host /proxy_set_header Host /' /etc/nginx/apps.d/$domain$subname-proxy.conf
+	
 	# Set Host header for external sources, except when IP or Unix socket is used!
 	# Simple dedicated is also excluded because proxy_pass seems to not need it.
-	if [[ -n $upsvr && $url_host != "localhost" && $url_type =~ ^(http|https|true)$ ]]; then
+	elif [[ -n $upsvr && $url_host != "localhost" && $url_type =~ ^(http|https|true)$ ]]; then
 		sudo sed -i "/#proxy_set_header Host /c\	proxy_set_header Host '${upsvr}';" /etc/nginx/apps.d/$domain$subname-proxy.conf
 	fi
 	
