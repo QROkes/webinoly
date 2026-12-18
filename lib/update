@@ -404,7 +404,7 @@ onetwelve_to_onethirteen() {
 # v1.21.4
 onethirteen_to_onefourteen() {
 	# Server reset not needed, just update server version...
-	[[ $oldver == "1.13" ]] && conf_write server-reset skip
+	#[[ $oldver == "1.13" ]] && conf_write server-reset skip
 	
 	# This update is only to update to the new PHP Ondrej PPA, the old one is now deprecated
 	# That's why server reset is not needed
@@ -437,6 +437,15 @@ onefourteen_to_onefiveteen() {
 	fi
 }
 
+# v1.22.0
+onefiveteen_to_onesixteen() {
+	sudo webinoly -server-reset=confile
+	if [[ -n $(conf_read ratelimit-whitelist-ip) ]]; then
+		conf_write ratelimit-exclude-ip $(conf_read ratelimit-whitelist-ip)
+		conf_delete ratelimit-whitelist-ip
+	fi
+}
+
 
 [[ $(version $oldver) -lt $(version "1.1") ]] && onezero_to_oneone
 [[ $(version $oldver) -lt $(version "1.2") ]] && oneone_to_onetwo
@@ -453,6 +462,7 @@ onefourteen_to_onefiveteen() {
 [[ $(version $oldver) -lt $(version "1.13") ]] && onetwelve_to_onethirteen
 [[ $(version $oldver) -lt $(version "1.14") ]] && onethirteen_to_onefourteen
 [[ $(version $oldver) -lt $(version "1.15") ]] && onefourteen_to_onefiveteen
+[[ $(version $oldver) -lt $(version "1.16") ]] && onefiveteen_to_onesixteen
 
 
 api-events_update wysue
