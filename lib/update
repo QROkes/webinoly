@@ -404,7 +404,7 @@ onetwelve_to_onethirteen() {
 # v1.21.4
 onethirteen_to_onefourteen() {
 	# Server reset not needed, just update server version...
-	#[[ $oldver == "1.13" ]] && conf_write server-reset skip
+	[[ $oldver == "1.13" ]] && conf_write server-reset skip
 	
 	# This update is only to update to the new PHP Ondrej PPA, the old one is now deprecated
 	# That's why server reset is not needed
@@ -427,12 +427,13 @@ onethirteen_to_onefourteen() {
 	fi
 }
 
-# v1.22.0
+# v1.21.5
 onefourteen_to_onefiveteen() {
-	sudo webinoly -server-reset=confile
-	if [[ -n $(conf_read ratelimit-whitelist-ip) ]]; then
-		conf_write ratelimit-exclude-ip $(conf_read ratelimit-whitelist-ip)
-		conf_delete ratelimit-whitelist-ip
+	if [[ $(conf_read php-tool-redis) == "true" ]]; then
+		rm -f /usr/share/keyrings/redis-archive-keyring.gpg # Prevent issues!
+		curl -sSLf https://packages.redis.io/keys/deb | sudo gpg --dearmor -o /usr/share/keyrings/redis-archive-keyring.gpg
+		chmod 644 /usr/share/keyrings/redis-archive-keyring.gpg
+		echo "deb [signed-by=/usr/share/keyrings/redis-archive-keyring.gpg] https://packages.redis.io/deb $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/redis.list
 	fi
 }
 

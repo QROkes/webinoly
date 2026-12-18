@@ -1041,7 +1041,7 @@ stack_builder() {
 	fi
 	if [[ ( $2 == "php" || $4 == "redis" ) && $(conf_read php-tool-redis) != "true" ]] && ! [[ $4 =~ ^(light|basic)$ ]]; then
 		rm -f /usr/share/keyrings/redis-archive-keyring.gpg # Prevent issues!
-		curl -sSLf https://packages.redis.io/gpg | sudo gpg --dearmor -o /usr/share/keyrings/redis-archive-keyring.gpg
+		curl -sSLf https://packages.redis.io/keys/deb | sudo gpg --dearmor -o /usr/share/keyrings/redis-archive-keyring.gpg
 		chmod 644 /usr/share/keyrings/redis-archive-keyring.gpg
 		
 		echo "deb [signed-by=/usr/share/keyrings/redis-archive-keyring.gpg] https://packages.redis.io/deb $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/redis.list
